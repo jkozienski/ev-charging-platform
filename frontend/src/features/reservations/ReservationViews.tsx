@@ -1,7 +1,7 @@
+import { usePreferences } from '../../app/Preferences';
 import { ChevronDown, Ellipsis, Zap } from 'lucide-react';
 import { IconButton } from '../../components/ui/Button';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatPercent, formatPeriod } from '../../lib/time';
 import type { Reservation, ReservationStatus, Station } from './models';
 import { ReservationBadge } from './ReservationBadges';
 
@@ -24,6 +24,10 @@ interface ViewProps {
 }
 
 export function ReservationList({ groups, selectedId, onSelect }: ViewProps) {
+  const {
+    t,
+    format: { formatPeriod },
+  } = usePreferences();
   return (
     <div className="reservation-list">
       {groups.map(({ key, name, entries }) => {
@@ -34,12 +38,16 @@ export function ReservationList({ groups, selectedId, onSelect }: ViewProps) {
               <span>
                 <ChevronDown size={16} aria-hidden="true" /> <strong>{name}</strong>
                 <span className="metadata">
-                  ({entries.length} {entries.length === 1 ? 'reservation' : 'reservations'})
+                  (
+                  {t(entries.length === 1 ? '{count} reservation' : '{count} reservations', {
+                    count: entries.length,
+                  })}
+                  )
                 </span>
               </span>
               {total > 0 && (
                 <StatusBadge tone={key === 'upcoming' ? 'info' : 'neutral'}>
-                  {total}h total
+                  {t('{hours}h total', { hours: total })}
                 </StatusBadge>
               )}
             </summary>
@@ -58,7 +66,10 @@ export function ReservationList({ groups, selectedId, onSelect }: ViewProps) {
                       className="reservation-row__main"
                       type="button"
                       onClick={() => onSelect(reservation.id)}
-                      aria-label={`View ${reservation.id}, ${station.location}`}
+                      aria-label={t('View {id}, {location}', {
+                        id: reservation.id,
+                        location: station.location,
+                      })}
                       aria-pressed={reservation.id === selectedId}
                     >
                       <Zap size={16} aria-hidden="true" />
@@ -69,21 +80,19 @@ export function ReservationList({ groups, selectedId, onSelect }: ViewProps) {
                       <span className="reservation-period metadata">
                         {formatPeriod(reservation.start, reservation.end)}
                       </span>
-                      <StatusBadge>{reservation.duration}h</StatusBadge>
+                      <StatusBadge>{t('{hours}h', { hours: reservation.duration })}</StatusBadge>
                       <ReservationBadge status={status} />
                     </button>
                     <IconButton
                       icon={Ellipsis}
-                      label={`More actions for ${reservation.id}`}
+                      label={t('More actions for {id}', { id: reservation.id })}
                       onClick={() => onSelect(reservation.id)}
                     />
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="reservation-group__empty metadata">
-                No {name.toLowerCase()} reservations.
-              </p>
+              <p className="reservation-group__empty metadata">{t('No reservations')}</p>
             )}
           </details>
         );
@@ -93,6 +102,10 @@ export function ReservationList({ groups, selectedId, onSelect }: ViewProps) {
 }
 
 export function ReservationBoard({ groups, selectedId, onSelect }: ViewProps) {
+  const {
+    t,
+    format: { formatPeriod, formatPercent },
+  } = usePreferences();
   return (
     <div className="reservation-board">
       {groups.map(({ key, name, entries }) => (
@@ -122,11 +135,11 @@ export function ReservationBoard({ groups, selectedId, onSelect }: ViewProps) {
                 <span className="reservation-id">
                   <Zap size={14} aria-hidden="true" /> {reservation.id}
                 </span>
-                <StatusBadge>{reservation.duration}h</StatusBadge>
+                <StatusBadge>{t('{hours}h', { hours: reservation.duration })}</StatusBadge>
               </span>
             </button>
           ))}
-          {entries.length === 0 && <p className="metadata">No reservations</p>}
+          {entries.length === 0 && <p className="metadata">{t('No reservations')}</p>}
         </section>
       ))}
     </div>

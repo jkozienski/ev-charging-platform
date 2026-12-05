@@ -1,17 +1,16 @@
+import { usePreferences } from '../../app/Preferences';
 import { AlertCircle, CalendarDays, CheckCircle2, Clock } from 'lucide-react';
 import { useCallback, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button } from '../../components/ui/Button';
 import { SegmentedControl } from '../../components/ui/Controls';
+import { DataError } from '../../components/ui/DataState';
 import { Dialog } from '../../components/ui/Dialog';
 import { StationSelect } from './StationSelect';
 import { useRequest } from '../../hooks/useRequest';
 import {
   durations,
   endOfBooking,
-  formatDuration,
-  formatPercent,
-  formatTimestamp,
   halfHourMs,
   instantMs,
   localFields,
@@ -19,18 +18,19 @@ import {
   timeZone,
 } from '../../lib/time';
 import type { Duration } from '../../lib/time';
-import { ReservationError } from '../../services/contracts';
-import { workspaceServices } from '../../services/workspace';
+import type { Message } from '../../locales/messages';
+import { errorMessage } from '../../services/errorMessage';
+import { demoMode, workspaceServices } from '../../services/workspace';
 import type { BookingDefaults, BookingRequest, Schedule } from './models';
 import './booking.css';
-
-const durationOptions = durations.map((value) => ({ value, label: `${value}h` }));
 
 export function CreateReservationDialog({
   open,
   now,
   schedule,
   defaults,
+  error,
+  retry,
   onClose,
   onCreate,
 }: {
@@ -38,16 +38,27 @@ export function CreateReservationDialog({
   now: number;
   schedule: Schedule | undefined;
   defaults: BookingDefaults;
+  error?: Error;
+  retry: () => void;
   onClose: () => void;
   onCreate: (request: BookingRequest) => Promise<void>;
 }) {
+  const {
+    t,
+    format: { formatDuration, formatPercent, formatTimestamp },
+  } = usePreferences();
+  const durationOptions = durations.map((value) => ({
+    value,
+    label: t('{hours}h', { hours: value }),
+  }));
   const fallbackStart = (Math.floor(now / halfHourMs) + 1) * halfHourMs;
   const [fields, setFields] = useState(() =>
     localFields(defaults.start ? instantMs(defaults.start) : fallbackStart),
   );
   const [stationId, setStationId] = useState(defaults.stationId ?? '');
   const [duration, setDuration] = useState<Duration>(defaults.duration ?? 3);
-  const [submitError, setSubmitError] = useState('');
+  const [submitError, setSubmitError] = useState<Message>();
+  const [revision, setRevision] = useState(0);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
   const formId = useId();
@@ -71,40 +82,49 @@ export function CreateReservationDialog({
         : Promise.resolve(null),
     [open, schedule, stationId, start, timingError, duration],
   );
-  const estimate = useRequest(checkBooking);
+  const estimate = useRequest(checkBooking, revision);
   const availability = estimate.data?.availability;
   const validation =
-    submitError || timingError || (estimate.error ? 'Could not verify station availability.' : '');
+    submitError ||
+    timingError ||
+    (estimate.error ? errorMessage(estimate.error, 'Could not verify station availability.') : '');
   const availabilityText =
     availability === 'available'
-      ? 'Station available in demo schedule'
+      ? demoMode
+        ? 'Station available in demo schedule'
+        : 'Station available for this period'
       : availability === 'occupied'
         ? 'This station is already reserved during part of the selected period.'
         : availability === 'unavailable'
           ? 'This station is under maintenance during the selected period.'
           : !schedule
-            ? 'Demo stations are loading…'
+            ? error
+              ? 'Station availability could not be verified.'
+              : 'Loading…'
             : !stationId
               ? 'Select a charging station to check availability.'
               : timingError || estimate.error
                 ? 'Station availability could not be verified.'
-                : 'Checking demo availability…';
+                : 'Checking availability…';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current || !start || !stationId || timingError || availability !== 'available')
+    if (
+      submitting.current ||
+      !start ||
+      !stationId ||
+      timingError ||
+      submitError ||
+      availability !== 'available'
+    )
       return;
     submitting.current = true;
     setPending(true);
-    setSubmitError('');
+    setSubmitError(undefined);
     try {
       await onCreate({ stationId, start, duration });
     } catch (error) {
-      setSubmitError(
-        error instanceof ReservationError
-          ? error.message
-          : 'Could not create the demo reservation.',
-      );
+      setSubmitError(errorMessage(error, 'Could not create the reservation.', true));
     } finally {
       submitting.current = false;
       setPending(false);
@@ -113,28 +133,28 @@ export function CreateReservationDialog({
 
   function updateTime(field: 'date' | 'time', value: string) {
     setFields((current) => ({ ...current, [field]: value }));
-    setSubmitError('');
+    setSubmitError(undefined);
   }
 
   return (
     <Dialog
-      title="Create reservation"
-      closeLabel="Close dialog"
+      title={t('Create reservation')}
+      closeLabel={t('Close dialog')}
       open={open}
       onClose={onClose}
       dismissible={!pending}
       footer={
         <>
           <Button onClick={onClose} disabled={pending}>
-            Cancel
+            {t('Cancel')}
           </Button>
           <Button
             variant="primary"
             form={formId}
             type="submit"
-            disabled={pending || availability !== 'available'}
+            disabled={pending || Boolean(submitError) || availability !== 'available'}
           >
-            {pending ? 'Creating…' : 'Create reservation'}
+            {t(pending ? 'Creating…' : 'Create reservation')}
           </Button>
         </>
       }
@@ -145,23 +165,29 @@ export function CreateReservationDialog({
         noValidate
         onSubmit={(event) => void submit(event)}
       >
+        {!schedule && error && (
+          <DataError error={error} fallback="Could not load the charging schedule." retry={retry} />
+        )}
+        {schedule?.stations.length === 0 && (
+          <p className="metadata">{t('No stations are available in the schedule.')}</p>
+        )}
         <div className="form-field">
-          <label htmlFor={stationField}>Charging station</label>
+          <label htmlFor={stationField}>{t('Charging station')}</label>
           <StationSelect
             id={stationField}
             stations={schedule?.stations ?? []}
             value={stationId}
             includeAll={false}
-            placeholder="Select a charging station"
+            placeholder={t('Select a charging station')}
             onChange={(station) => {
               setStationId(station);
-              setSubmitError('');
+              setSubmitError(undefined);
             }}
           />
         </div>
         <div className="booking-form__times">
           <label className="form-field">
-            Reservation date
+            {t('Reservation date')}
             <span className="booking-form__time-input">
               <CalendarDays size={14} aria-hidden="true" />
               <input
@@ -174,7 +200,7 @@ export function CreateReservationDialog({
             </span>
           </label>
           <label className="form-field">
-            Start time
+            {t('Start time')}
             <span className="booking-form__time-input">
               <Clock size={14} aria-hidden="true" />
               <input
@@ -189,37 +215,37 @@ export function CreateReservationDialog({
           </label>
         </div>
         <p id={zoneNote} className="metadata">
-          UK time ({timeZone})
+          {t('UK time ({zone})', { zone: timeZone })}
         </p>
         <div className="form-field">
-          <span>Charging duration</span>
+          <span>{t('Charging duration')}</span>
           <SegmentedControl
-            label="Charging duration"
+            label={t('Charging duration')}
             options={durationOptions}
             value={duration}
             className="segments--duration"
             onChange={(value) => {
               setDuration(value);
-              setSubmitError('');
+              setSubmitError(undefined);
             }}
           />
         </div>
         <div className="booking-summary">
           <dl className="summary-list">
             <div>
-              <dt>Start</dt>
+              <dt>{t('Start')}</dt>
               <dd>{start ? formatTimestamp(start) : '—'}</dd>
             </div>
             <div>
-              <dt>End</dt>
+              <dt>{t('End')}</dt>
               <dd>{end ? formatTimestamp(end) : '—'}</dd>
             </div>
             <div>
-              <dt>Duration</dt>
+              <dt>{t('Duration')}</dt>
               <dd>{formatDuration(duration)}</dd>
             </div>
             <div>
-              <dt>Estimated clean energy</dt>
+              <dt>{t('Estimated clean energy')}</dt>
               <dd className="clean-value">{formatPercent(estimate.data?.clean ?? null)}</dd>
             </div>
           </dl>
@@ -232,13 +258,28 @@ export function CreateReservationDialog({
             ) : (
               availability && <AlertCircle size={14} aria-hidden="true" />
             )}
-            {availabilityText}
+            {t(availabilityText)}
           </p>
         </div>
         {validation && (
           <p className="form-error" role="alert">
-            {validation}
+            {t(validation)}
           </p>
+        )}
+        {(estimate.error || submitError) && (
+          <Button
+            onClick={() => {
+              setSubmitError(undefined);
+              if (
+                submitError ===
+                'Could not confirm the reservation change. Refresh the schedule before trying again.'
+              )
+                retry();
+              setRevision((value) => value + 1);
+            }}
+          >
+            {t('Try again')}
+          </Button>
         )}
       </form>
     </Dialog>

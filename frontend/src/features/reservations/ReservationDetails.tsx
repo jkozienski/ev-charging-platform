@@ -1,10 +1,13 @@
+import { usePreferences } from '../../app/Preferences';
 import { CalendarPlus, Download, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Button, IconButton } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { formatDuration, formatPercent, formatTimestamp, timeZone } from '../../lib/time';
-import { ReservationError } from '../../services/contracts';
+import { timeZone } from '../../lib/time';
+import type { Message, Translate } from '../../locales/messages';
+import { errorMessage } from '../../services/errorMessage';
+import { demoMode } from '../../services/workspace';
 import type { Reservation, ReservationStatus, Station } from './models';
 import { ReservationBadge } from './ReservationBadges';
 
@@ -18,20 +21,46 @@ function download(name: string, type: string, text: string) {
 }
 
 function csvCell(value: string) {
-  const escaped = /^[=+\-@\t\r\n]/.test(value.trimStart()) ? `'${value}` : value;
+  const escaped =
+    /^[=+\-@]/.test(value.trimStart()) || /^[\t\r\n]/.test(value) ? `'${value}` : value;
   return `"${escaped.replaceAll('"', '""')}"`;
 }
 
-function exportReservation(reservation: Reservation, station: Station, type: 'csv' | 'ics') {
+function exportReservation(
+  reservation: Reservation,
+  station: Station,
+  type: 'csv' | 'ics',
+  t: Translate,
+) {
   const { id, start, end, duration } = reservation;
   if (type === 'csv') {
-    const row = [id, station.id, station.location, start, end, String(duration), 'Demo']
+    const row = [
+      id,
+      station.id,
+      station.location,
+      start,
+      end,
+      String(duration),
+      t(demoMode ? 'Demo data' : 'REST API'),
+    ]
       .map(csvCell)
       .join(',');
     download(
       `${id}.csv`,
       'text/csv;charset=utf-8',
-      `Reservation,Station,Location,Start UTC,End UTC,Hours,Mode\r\n${row}\r\n`,
+      (
+        [
+          'Reservation',
+          'Station',
+          'Location',
+          'Start UTC',
+          'End UTC',
+          'Hours',
+          'Data mode',
+        ] as const
+      )
+        .map((label) => csvCell(t(label)))
+        .join(',') + `\r\n${row}\r\n`,
     );
     return;
   }
@@ -43,13 +72,13 @@ function exportReservation(reservation: Reservation, station: Station, type: 'cs
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//EV Charging Planner//Demo//EN',
+    'PRODID:-//EV Charging Planner//Reservations//EN',
     'BEGIN:VEVENT',
-    `UID:${id}@ev-charging-demo.invalid`,
+    `UID:${id}@ev-charging-planner.invalid`,
     `DTSTAMP:${icsTime(new Date().toISOString())}`,
     `DTSTART:${icsTime(start)}`,
     `DTEND:${icsTime(end)}`,
-    `SUMMARY:Demo charging reservation ${id} - ${station.id}`,
+    `SUMMARY:${t(demoMode ? 'Demo charging reservation {id}' : 'Charging reservation {id}', { id })} - ${station.id}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ];
@@ -69,25 +98,25 @@ export function ReservationDetails({
   onClose: () => void;
   onCancel: (id: string) => Promise<void>;
 }) {
+  const {
+    t,
+    format: { formatDuration, formatPercent, formatTimestamp },
+  } = usePreferences();
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<Message>();
   const cancelling = useRef(false);
 
   async function cancel() {
     if (cancelling.current) return;
     cancelling.current = true;
     setPending(true);
-    setError('');
+    setError(undefined);
     try {
       await onCancel(reservation.id);
       setConfirm(false);
     } catch (reason) {
-      setError(
-        reason instanceof ReservationError
-          ? reason.message
-          : 'Could not cancel the demo reservation.',
-      );
+      setError(errorMessage(reason, 'Could not cancel the reservation.', true));
     } finally {
       cancelling.current = false;
       setPending(false);
@@ -95,93 +124,100 @@ export function ReservationDetails({
   }
 
   return (
-    <aside className="reservation-details" aria-label="Reservation details">
+    <aside className="reservation-details" aria-label={t('Reservation details')}>
       <div className="reservation-details__title">
         <div>
           <p>{reservation.id}</p>
-          <h2>Reservation details</h2>
+          <h2>{t('Reservation details')}</h2>
         </div>
-        <IconButton icon={X} label="Close panel" onClick={onClose} />
+        <IconButton icon={X} label={t('Close panel')} onClick={onClose} />
       </div>
       <dl className="summary-list">
         <div>
-          <dt>Status</dt>
+          <dt>{t('Status')}</dt>
           <dd>
             <ReservationBadge status={status} />
           </dd>
         </div>
         <div>
-          <dt>Charging station</dt>
+          <dt>{t('Charging station')}</dt>
           <dd>
             {station.id} · {station.location}
           </dd>
         </div>
         <div>
-          <dt>Start time</dt>
+          <dt>{t('Start time')}</dt>
           <dd>{formatTimestamp(reservation.start)}</dd>
         </div>
         <div>
-          <dt>End time</dt>
+          <dt>{t('End time')}</dt>
           <dd>{formatTimestamp(reservation.end)}</dd>
         </div>
         <div>
-          <dt>Duration</dt>
+          <dt>{t('Duration')}</dt>
           <dd>{formatDuration(reservation.duration)}</dd>
         </div>
         <div>
-          <dt>Est. clean energy</dt>
+          <dt>{t('Est. clean energy')}</dt>
           <dd>
             {reservation.clean === null ? (
               '—'
             ) : (
-              <StatusBadge tone="success">{formatPercent(reservation.clean)} clean</StatusBadge>
+              <StatusBadge tone="success">
+                {t('{value} clean', { value: formatPercent(reservation.clean) })}
+              </StatusBadge>
             )}
           </dd>
         </div>
       </dl>
-      <p className="metadata">UK time ({timeZone})</p>
+      <p className="metadata">{t('UK time ({zone})', { zone: timeZone })}</p>
       <div className="reservation-details__actions">
-        <Button onClick={() => exportReservation(reservation, station, 'csv')}>
-          <Download size={16} aria-hidden="true" /> Export to CSV
+        <Button onClick={() => exportReservation(reservation, station, 'csv', t)}>
+          <Download size={16} aria-hidden="true" /> {t('Export to CSV')}
         </Button>
-        <Button onClick={() => exportReservation(reservation, station, 'ics')}>
-          <CalendarPlus size={16} aria-hidden="true" /> Export to calendar
+        <Button onClick={() => exportReservation(reservation, station, 'ics', t)}>
+          <CalendarPlus size={16} aria-hidden="true" /> {t('Export to calendar')}
         </Button>
         {status === 'upcoming' && (
           <Button
             className="button--danger"
             onClick={() => {
-              setError('');
+              setError(undefined);
               setConfirm(true);
             }}
           >
-            Cancel reservation
+            {t('Cancel reservation')}
           </Button>
         )}
       </div>
       <Dialog
-        title="Cancel reservation"
-        closeLabel="Close confirmation"
+        title={t('Cancel reservation')}
+        closeLabel={t('Close confirmation')}
         open={confirm}
         onClose={() => setConfirm(false)}
         dismissible={!pending}
         footer={
           <>
             <Button onClick={() => setConfirm(false)} disabled={pending}>
-              Keep reservation
+              {t('Keep reservation')}
             </Button>
             <Button className="button--danger" onClick={() => void cancel()} disabled={pending}>
-              {pending ? 'Cancelling…' : 'Confirm cancellation'}
+              {t(pending ? 'Cancelling…' : 'Confirm cancellation')}
             </Button>
           </>
         }
       >
         <p>
-          Cancel demo reservation {reservation.id} at {station.location}?
+          {t(
+            demoMode
+              ? 'Cancel demo reservation {id} at {location}?'
+              : 'Cancel reservation {id} at {location}?',
+            { id: reservation.id, location: station.location },
+          )}
         </p>
         {error && (
           <p className="form-error" role="alert">
-            {error}
+            {t(error)}
           </p>
         )}
       </Dialog>

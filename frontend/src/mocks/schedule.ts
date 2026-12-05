@@ -50,7 +50,7 @@ export function makeSchedule(now: number): Schedule {
     stationId: string,
     start: string,
     duration: Duration,
-    owner: Reservation['owner'] = 'demo-user',
+    owner: Reservation['owner'] = 'self',
     cancelled = false,
   ): Reservation {
     const end = endOfBooking(start, duration);
@@ -75,7 +75,7 @@ export function makeSchedule(now: number): Schedule {
       reservation(1044, 'EV-003', isoInstant(currentSlot - halfHourMs), 3),
       reservation(1039, 'EV-005', mockStart(shiftDay(today, -1), 10), 2),
       reservation(1037, 'EV-001', mockStart(shiftDay(today, -2), 14), 3),
-      reservation(1032, 'EV-006', mockStart(shiftDay(today, -1), 18), 1, 'demo-user', true),
+      reservation(1032, 'EV-006', mockStart(shiftDay(today, -1), 18), 1, 'self', true),
       reservation(1051, 'EV-002', isoInstant(currentSlot), 4, 'other'),
       reservation(1052, 'EV-006', isoInstant(currentSlot - hourMs), 2, 'other'),
     ],

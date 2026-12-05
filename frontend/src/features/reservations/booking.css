@@ -98,3 +98,13 @@
 .booking-availability--unavailable {
   color: var(--color-error);
 }
+
+@media (max-width: 27rem) {
+  .booking-form__times {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .segments--duration {
+    gap: var(--space-1);
+  }
+}

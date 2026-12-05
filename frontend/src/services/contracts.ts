@@ -14,8 +14,10 @@ export interface BookingEstimate {
 
 export interface ReservationChange {
   reservation: Reservation;
-  schedule: Schedule;
+  schedule?: Schedule;
 }
+
+export type CancellationChange = Partial<ReservationChange>;
 
 export interface ForecastService {
   getMix(firstDay: string, signal?: AbortSignal): Promise<EnergyMixReport>;
@@ -30,7 +32,12 @@ export interface ReservationService {
   loadSchedule(signal?: AbortSignal): Promise<Schedule>;
   checkBooking(request: BookingRequest, signal?: AbortSignal): Promise<BookingEstimate>;
   createBooking(request: BookingRequest): Promise<ReservationChange>;
-  cancelBooking(id: string): Promise<ReservationChange>;
+  cancelBooking(id: string): Promise<CancellationChange>;
+}
+
+export interface WorkspaceServices {
+  forecasts: ForecastService;
+  reservations: ReservationService;
 }
 
 export class ReservationError extends Error {

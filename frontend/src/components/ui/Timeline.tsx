@@ -1,19 +1,18 @@
 import type { CSSProperties, ReactNode } from 'react';
-import {
-  dayStart,
-  formatDay,
-  formatTime,
-  hourMs,
-  instantMs,
-  isoInstant,
-  shiftDay,
-} from '../../lib/time';
+import { usePreferences } from '../../app/Preferences';
+import { dayStart, hourMs, instantMs, isoInstant, shiftDay } from '../../lib/time';
+import type { createFormatters } from '../../lib/time';
 import type { Period } from '../../features/reservations/models';
 import './timeline.css';
 
 type TimelineResolution = 4 | 6 | 'date' | 'month';
 
-export function makeTimeline(startDay: string, endDay: string, resolution: TimelineResolution) {
+export function makeTimeline(
+  startDay: string,
+  endDay: string,
+  resolution: TimelineResolution,
+  { formatDay, formatTime }: ReturnType<typeof createFormatters>,
+) {
   const start = dayStart(startDay);
   const end = dayStart(endDay);
   const days = [];
@@ -59,7 +58,7 @@ export function timelineSpan(scale: TimelineScale, period: Period): CSSPropertie
 export function TimelineHeader({
   scale,
   label,
-  dayLabel = (day) => formatDay(day, 'weekday'),
+  dayLabel,
   children,
 }: {
   scale: TimelineScale;
@@ -67,6 +66,7 @@ export function TimelineHeader({
   dayLabel?: (day: string) => string;
   children: ReactNode;
 }) {
+  const { format } = usePreferences();
   return (
     <div className="timeline-row timeline-head">
       <div className="timeline-cell">{children}</div>
@@ -77,7 +77,7 @@ export function TimelineHeader({
           ) : (
             scale.days.map(({ day, width }) => (
               <span className="timeline-days__label" key={day} style={{ width: `${width}%` }}>
-                {dayLabel(day)}
+                {dayLabel ? dayLabel(day) : format.formatDay(day, 'weekday')}
               </span>
             ))
           )}

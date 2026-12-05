@@ -1,3 +1,4 @@
+import { usePreferences } from '../../app/Preferences';
 import { PlugZap } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -5,11 +6,13 @@ import { availabilityNow } from '../reservations/models';
 import { AvailabilityBadge } from '../reservations/ReservationBadges';
 import { useReservations } from '../reservations/useReservations';
 import { SearchInput, Select } from '../../components/ui/Controls';
+import { DataError, LoadingPanel } from '../../components/ui/DataState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { paths } from '../../app/routes';
 
 export function ChargingStations() {
-  const { schedule, now, failed, openBooking } = useReservations();
+  const { t } = usePreferences();
+  const { schedule, now, error, retry, openBooking } = useReservations();
   const [search, setSearch] = useState('');
   const [location, setLocation] = useState('');
   const query = search.trim().toLowerCase();
@@ -25,89 +28,93 @@ export function ChargingStations() {
 
   return (
     <>
-      <PageHeader title="Charging Stations" />
+      <PageHeader title={t('Charging Stations')} />
       <div className="workspace-toolbar">
         <SearchInput
-          label="Search stations"
-          placeholder="Search stations"
+          label={t('Search stations')}
+          placeholder={t('Search stations')}
           value={search}
           onChange={setSearch}
         />
-        <Select label="Location" value={location} onChange={setLocation}>
-          <option value="">Location: All</option>
+        <Select label={t('Location')} value={location} onChange={setLocation}>
+          <option value="">{t('Location: All')}</option>
           {locations.map((entry) => (
             <option key={entry}>{entry}</option>
           ))}
         </Select>
       </div>
-      <div className="table-frame">
-        <table className="data-table data-table--spaced" aria-label="Charging stations">
-          <thead>
-            <tr>
-              <th scope="col">ID</th>
-              <th scope="col">Station</th>
-              <th scope="col">Location</th>
-              <th scope="col">Charging power</th>
-              <th scope="col">Connector type</th>
-              <th scope="col">Availability (now)</th>
-              <th scope="col" className="numeric">
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {schedule &&
-              stations.map((station) => (
-                <tr key={station.id}>
-                  <th scope="row">
-                    <span className="table-icon table-icon--primary">
-                      <PlugZap size={16} aria-hidden="true" />
-                      {station.id}
-                    </span>
-                  </th>
-                  <td className="table-medium">{station.name}</td>
-                  <td>{station.location}</td>
-                  <td>{station.power} kW</td>
-                  <td>{station.connector}</td>
-                  <td>
-                    <AvailabilityBadge
-                      value={availabilityNow(station, schedule.reservations, now)}
-                    />
-                  </td>
-                  <td>
-                    <div className="table-actions">
-                      <Link
-                        to={`${paths.calendar}?station=${station.id}`}
-                        aria-label={`Schedule for ${station.id}`}
-                      >
-                        Schedule
-                      </Link>
-                      <button
-                        className="text-button"
-                        type="button"
-                        aria-label={`Reserve ${station.id}`}
-                        onClick={() => openBooking({ stationId: station.id })}
-                      >
-                        Reserve
-                      </button>
-                    </div>
+      {schedule ? (
+        <div className="table-frame">
+          <table className="data-table data-table--spaced" aria-label={t('Charging stations')}>
+            <thead>
+              <tr>
+                <th scope="col">{t('ID')}</th>
+                <th scope="col">{t('Station')}</th>
+                <th scope="col">{t('Location')}</th>
+                <th scope="col">{t('Charging power')}</th>
+                <th scope="col">{t('Connector type')}</th>
+                <th scope="col">{t('Availability (now)')}</th>
+                <th scope="col" className="numeric">
+                  {t('Actions')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {schedule &&
+                stations.map((station) => (
+                  <tr key={station.id}>
+                    <th scope="row">
+                      <span className="table-icon table-icon--primary">
+                        <PlugZap size={16} aria-hidden="true" />
+                        {station.id}
+                      </span>
+                    </th>
+                    <td className="table-medium">{station.name}</td>
+                    <td>{station.location}</td>
+                    <td>{station.power} kW</td>
+                    <td>{station.connector}</td>
+                    <td>
+                      <AvailabilityBadge
+                        value={
+                          error ? undefined : availabilityNow(station, schedule.reservations, now)
+                        }
+                      />
+                    </td>
+                    <td>
+                      <div className="table-actions">
+                        <Link
+                          to={`${paths.calendar}?station=${encodeURIComponent(station.id)}`}
+                          aria-label={t('Schedule for {id}', { id: station.id })}
+                        >
+                          {t('Schedule')}
+                        </Link>
+                        <button
+                          className="text-button"
+                          type="button"
+                          aria-label={t('Reserve {id}', { id: station.id })}
+                          onClick={() => openBooking({ stationId: station.id })}
+                        >
+                          {t('Reserve')}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              {!stations.length && (
+                <tr>
+                  <td colSpan={7} className="metadata">
+                    {t('No charging stations match these filters.')}
                   </td>
                 </tr>
-              ))}
-            {!stations.length && (
-              <tr>
-                <td colSpan={7} className="metadata">
-                  {schedule
-                    ? 'No charging stations match these filters.'
-                    : failed
-                      ? 'Could not load demo stations.'
-                      : 'Loading demo stations…'}
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : error ? (
+        <DataError error={error} fallback="Could not load the charging schedule." retry={retry} />
+      ) : (
+        <LoadingPanel />
+      )}
     </>
   );
 }

@@ -114,7 +114,17 @@ export function getMockMix(firstDay: string): EnergyMixReport {
     return best?.clean != null && best.clean >= day.clean ? best : day;
   }, null);
 
-  return { days, average: averageMix(reported), cleanestDay: cleanest?.day ?? null };
+  return {
+    days,
+    average: averageMix(reported),
+    cleanestDay: cleanest?.day ?? null,
+    intervals: forecast.flatMap(({ intervals }) =>
+      intervals.map(({ start, mix }) => ({
+        start: isoInstant(start),
+        clean: mix ? cleanShare(mix) : null,
+      })),
+    ),
+  };
 }
 
 function averageClean(intervals: readonly Interval[], start: number, end: number) {

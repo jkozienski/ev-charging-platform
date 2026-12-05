@@ -51,3 +51,25 @@
   --compact-control-height: 1.75rem;
   --dialog-width: 36.25rem;
 }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-surface: #1d2125;
+  --color-surface-subtle: #282e33;
+  --color-surface-hover: #2c333a;
+  --color-border: #3a444d;
+  --color-text: #dee4ea;
+  --color-text-secondary: #9fadbc;
+  --color-text-muted: #9fadbc;
+  --color-section-label: #9fadbc;
+  --color-primary: #85b8ff;
+  --color-primary-hover: #b3d4ff;
+  --color-on-primary: #1d2125;
+  --color-selected: #09326c;
+  --color-success: #4bce97;
+  --color-success-surface: #164b35;
+  --color-warning: #f5cd47;
+  --color-warning-surface: #533f04;
+  --color-error: #f87168;
+  --color-error-surface: #5d1f1a;
+}

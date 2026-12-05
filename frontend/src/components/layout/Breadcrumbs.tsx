@@ -1,11 +1,14 @@
+import { usePreferences } from '../../app/Preferences';
+
 interface BreadcrumbsProps {
   group?: string;
   page: string;
 }
 
 export function Breadcrumbs({ group, page }: BreadcrumbsProps) {
+  const { t } = usePreferences();
   return (
-    <nav className="breadcrumbs" aria-label="Breadcrumb">
+    <nav className="breadcrumbs" aria-label={t('Breadcrumb')}>
       <ol>
         {group && (
           <li>

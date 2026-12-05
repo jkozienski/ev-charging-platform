@@ -56,10 +56,6 @@
   letter-spacing: -0.2px;
 }
 
-.page-placeholder {
-  color: var(--color-text-secondary);
-}
-
 .dialog {
   position: fixed;
   inset: var(--app-header-height) 0 0;
@@ -116,4 +112,8 @@
 
 .dialog__footer .button {
   font: var(--font-label);
+}
+
+:root[data-theme='dark'] .dialog {
+  background: #22272b;
 }

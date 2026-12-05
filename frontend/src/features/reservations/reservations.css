@@ -277,7 +277,61 @@
 }
 
 @media (max-width: 39.99rem) {
+  .reservations-layout {
+    margin: calc(-1 * var(--space-4));
+  }
+
+  .reservations-content {
+    padding: var(--space-4);
+  }
+
   .reservation-board {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reservation-row {
+    align-items: flex-start;
+  }
+
+  .reservation-row__main {
+    display: grid;
+    grid-template-columns: 1rem minmax(0, 1fr) max-content max-content;
+    padding-block: var(--space-2);
+  }
+
+  .reservation-row__main > .reservation-name,
+  .reservation-row__main > .reservation-period {
+    grid-column: 2 / -1;
+    max-inline-size: none;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .reservation-row__main > .reservation-name {
+    grid-row: 2;
+  }
+
+  .reservation-row__main > .reservation-period {
+    grid-row: 3;
+  }
+
+  .reservation-row__main > .status-badge {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .reservation-row__main > .status-badge:last-child {
+    grid-column: 4;
+  }
+
+  .reservation-row__main > .reservation-id {
+    grid-row: 1;
+    grid-column: 2;
+    white-space: nowrap;
+  }
+
+  .reservation-row__main > svg {
+    grid-row: 1;
+    grid-column: 1;
   }
 }

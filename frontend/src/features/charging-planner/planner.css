@@ -111,3 +111,25 @@
 .window-dot--best {
   background: var(--color-success);
 }
+
+@media (max-width: 39.99rem) {
+  .planner-duration {
+    display: block;
+    inline-size: 100%;
+  }
+
+  .planner-duration > span {
+    border-inline-end: 0;
+    border-block-end: var(--border);
+  }
+
+  .planner-duration .segments {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .planner-duration .segments button {
+    min-inline-size: 0;
+    padding-inline: var(--space-1);
+  }
+}

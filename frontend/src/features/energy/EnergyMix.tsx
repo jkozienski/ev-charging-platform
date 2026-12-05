@@ -1,3 +1,4 @@
+import { usePreferences } from '../../app/Preferences';
 import {
   ArrowDownLeft,
   Atom,
@@ -9,15 +10,15 @@ import {
   Sun,
   Wind,
 } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../../components/ui/Button';
 import { Select } from '../../components/ui/Controls';
+import { DataError, LoadingPanel } from '../../components/ui/DataState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { useRequest } from '../../hooks/useRequest';
-import { formatDay, formatPercent, localFields, timeZone } from '../../lib/time';
-import { workspaceServices } from '../../services/workspace';
-import { useReservations } from '../reservations/useReservations';
+import { shiftDay, timeZone } from '../../lib/time';
+import type { Message } from '../../locales/messages';
+import { useEnergy } from './EnergyProvider';
 import { cleanSources, sources } from './models';
 import type { DayMix, EnergyMixReport, EnergySource } from './models';
 import './energy.css';
@@ -33,9 +34,9 @@ const sourceIcons = {
   imports: ArrowDownLeft,
   other: CircleDot,
 };
-const dayLabels = ['Today', 'Tomorrow', 'Day after'];
-const categories = ['Clean', 'Fossil', 'Other'];
-const chartGroups: readonly { label: string; tone: string; sources: readonly EnergySource[] }[] = [
+const dayLabels = ['Today', 'Tomorrow', 'Day after'] as const;
+const categories = ['Clean', 'Fossil', 'Other'] as const;
+const chartGroups: readonly { label: Message; tone: string; sources: readonly EnergySource[] }[] = [
   { label: 'Wind', tone: 'wind', sources: ['wind'] },
   { label: 'Solar / Hydro', tone: 'clean', sources: ['solar', 'hydro'] },
   { label: 'Nuclear / Biomass', tone: 'nuclear', sources: ['nuclear', 'biomass'] },
@@ -46,9 +47,17 @@ const chartGroups: readonly { label: string; tone: string; sources: readonly Ene
   },
 ];
 
-function sourceName(source: EnergySource) {
-  return source.charAt(0).toUpperCase() + source.slice(1);
-}
+const sourceNames = {
+  wind: 'Wind',
+  nuclear: 'Nuclear',
+  solar: 'Solar',
+  hydro: 'Hydro',
+  biomass: 'Biomass',
+  gas: 'Gas',
+  coal: 'Coal',
+  imports: 'Imports',
+  other: 'Other',
+} as const satisfies Record<EnergySource, Message>;
 
 function category(source: EnergySource) {
   if (cleanSources.some((clean) => clean === source)) return 'Clean';
@@ -71,6 +80,10 @@ function MixChart({
   selectedSources: readonly EnergySource[];
   cleanOnly: boolean;
 }) {
+  const {
+    t,
+    format: { formatDay, formatPercent },
+  } = usePreferences();
   const first = days[0]?.entry.day;
   const last = days.at(-1)?.entry.day;
   const period =
@@ -84,8 +97,8 @@ function MixChart({
         sources: included,
         label:
           included.length === group.sources.length
-            ? group.label
-            : included.map(sourceName).join(' / '),
+            ? t(group.label)
+            : included.map((source) => t(sourceNames[source])).join(' / '),
       },
     ];
   });
@@ -95,10 +108,10 @@ function MixChart({
     <section className="panel energy-chart" aria-labelledby="generation-mix">
       <div className="section-heading">
         <h2 id="generation-mix">
-          {cleanOnly ? 'Clean energy comparison' : 'Generation mix comparison'} ({period})
+          {t(cleanOnly ? 'Clean energy comparison' : 'Generation mix comparison')} ({period})
         </h2>
         <div className="chart-legend">
-          {(cleanOnly ? [{ label: 'Clean energy', tone: 'clean' }] : groups).map(
+          {(cleanOnly ? [{ label: t('Clean energy'), tone: 'clean' }] : groups).map(
             ({ label, tone }) => (
               <span key={tone}>
                 <i className={`source-color source-color--${tone}`} aria-hidden="true" />
@@ -114,7 +127,7 @@ function MixChart({
           const segments = cleanOnly
             ? day.clean == null
               ? []
-              : [{ label: 'Clean energy', tone: 'clean', amount: day.clean }]
+              : [{ label: t('Clean energy'), tone: 'clean', amount: day.clean }]
             : groups.map((group) => ({
                 ...group,
                 amount: mix ? group.sources.reduce((sum, source) => sum + mix[source], 0) : 0,
@@ -125,14 +138,14 @@ function MixChart({
             <div className="energy-chart__row" key={day.day}>
               <span>
                 {label} ({formatDay(day.day)}){' '}
-                {incomplete && <span className="forecast-note">· Incomplete</span>}
+                {incomplete && <span className="forecast-note">· {t('Incomplete')}</span>}
               </span>
               <div
                 className="energy-chart__bar"
                 role="img"
                 aria-label={
                   !mix
-                    ? 'No forecast data'
+                    ? t('No forecast data')
                     : segments
                         .map(({ label: name, amount }) => `${name} ${formatPercent(amount)}`)
                         .join(', ')
@@ -158,10 +171,13 @@ function MixChart({
       <div className="section-heading metadata">
         <p>
           {best
-            ? `Cleanest complete day: ${formatDay(best.day)} · ${formatPercent(best.clean)} clean`
-            : 'No complete day to compare.'}
+            ? t('Cleanest complete day: {date} · {value} clean', {
+                date: formatDay(best.day),
+                value: formatPercent(best.clean),
+              })
+            : t('No complete day to compare.')}
         </p>
-        <p>UK time ({timeZone})</p>
+        <p>{t('UK time ({zone})', { zone: timeZone })}</p>
       </div>
     </section>
   );
@@ -176,26 +192,30 @@ function MixTable({
   days: VisibleDay[];
   selectedSources: readonly EnergySource[];
 }) {
+  const {
+    t,
+    format: { formatPercent },
+  } = usePreferences();
   return (
     <section aria-labelledby="source-breakdown">
       <div className="section-heading table-heading">
-        <h2 id="source-breakdown">Energy source breakdown</h2>
+        <h2 id="source-breakdown">{t('Energy source breakdown')}</h2>
         <span className="metadata">
-          {selectedSources.length} generation {selectedSources.length === 1 ? 'source' : 'sources'}
+          {t('Generation sources: {count}', { count: selectedSources.length })}
         </span>
       </div>
       <div className="table-frame">
         <table className="data-table" aria-labelledby="source-breakdown">
           <thead>
             <tr>
-              <th scope="col">Energy source</th>
-              <th scope="col">Classification</th>
+              <th scope="col">{t('Energy source')}</th>
+              <th scope="col">{t('Classification')}</th>
               {days.map(({ entry, label }) => (
                 <th className="numeric" scope="col" key={entry.day}>
                   {label}
                 </th>
               ))}
-              <th scope="col">3-day average</th>
+              <th scope="col">{t('3-day average')}</th>
             </tr>
           </thead>
           <tbody>
@@ -208,12 +228,12 @@ function MixTable({
                   <th scope="row">
                     <span className="table-icon">
                       <SourceIcon size={16} aria-hidden="true" />
-                      {sourceName(source)}
+                      {t(sourceNames[source])}
                     </span>
                   </th>
                   <td>
                     <StatusBadge tone={classification === 'Clean' ? 'success' : 'neutral'}>
-                      {classification}
+                      {t(classification)}
                     </StatusBadge>
                   </td>
                   {days.map(({ entry }) => (
@@ -245,11 +265,17 @@ function MixTable({
         ({ reportedIntervals, expectedIntervals }) => reportedIntervals !== expectedIntervals,
       ) && (
         <p className="metadata forecast-coverage">
-          Averages use available half-hour intervals.{' '}
+          {t('Averages use available half-hour intervals.')}{' '}
           {report.days
             .map((day, index) =>
               day.reportedIntervals < day.expectedIntervals
-                ? `${dayLabels[index]} has ${day.reportedIntervals} of ${day.expectedIntervals} intervals.`
+                ? t('{day} has {reported} of {expected} intervals.', {
+                    day:
+                      days.find(({ entry }) => entry.day === day.day)?.label ??
+                      t(dayLabels[index] ?? 'Day'),
+                    reported: day.reportedIntervals,
+                    expected: day.expectedIntervals,
+                  })
                 : null,
             )
             .filter(Boolean)
@@ -261,21 +287,19 @@ function MixTable({
 }
 
 export function EnergyMix() {
-  const { now } = useReservations();
-  const firstDay = localFields(now).date;
-  const load = useCallback(
-    (signal: AbortSignal) => workspaceServices.forecasts.getMix(firstDay, signal),
-    [firstDay],
-  );
-  const { data: report, error } = useRequest(load);
+  const { t } = usePreferences();
+  const { firstDay, report, error, retry } = useEnergy();
   const [day, setDay] = useState('');
   const [source, setSource] = useState('');
   const [chart, setChart] = useState('stacked');
   const [quickFilter, setQuickFilter] = useState('');
-  const visibleDays =
-    report?.days
-      .map((entry, index) => ({ entry, label: dayLabels[index] ?? '' }))
-      .filter(({ entry }) => !day || entry.day === day) ?? [];
+  const days = dayLabels.flatMap((label, index) => {
+    const date = shiftDay(firstDay, index);
+    const entry = report?.days.find((item) => item.day === date);
+    return entry ? [{ entry, label: t(label) }] : [];
+  });
+  const selectedDay = days.some(({ entry }) => entry.day === day) ? day : '';
+  const visibleDays = days.filter(({ entry }) => !selectedDay || entry.day === selectedDay);
   const selectedSources = sources.filter((entry) =>
     source ? source === entry : !quickFilter || category(entry) === quickFilter,
   );
@@ -289,55 +313,55 @@ export function EnergyMix() {
 
   return (
     <>
-      <PageHeader title="Energy Mix" />
+      <PageHeader title={t('Energy Mix')} />
       <div className="workspace-toolbar">
-        <Select label="Day" value={day} onChange={setDay}>
-          <option value="">Day: All 3 days</option>
-          {report?.days.map((entry, index) => (
+        <Select label={t('Day')} value={selectedDay} onChange={setDay}>
+          <option value="">{t('Day: All 3 days')}</option>
+          {days.map(({ entry, label }) => (
             <option value={entry.day} key={entry.day}>
-              {dayLabels[index]}
+              {label}
             </option>
           ))}
         </Select>
         <Select
-          label="Energy source"
+          label={t('Energy source')}
           value={source}
           onChange={(value) => {
             setSource(value);
             setQuickFilter('');
           }}
         >
-          <option value="">Energy source: All ({sources.length})</option>
+          <option value="">{t('Energy source: All ({count})', { count: sources.length })}</option>
           {sources.map((entry) => (
             <option key={entry} value={entry}>
-              {sourceName(entry)}
+              {t(sourceNames[entry])}
             </option>
           ))}
         </Select>
-        <Select label="Chart type" value={chart} onChange={setChart}>
-          <option value="stacked">Chart type: Stacked bar</option>
-          <option value="clean">Chart type: Clean energy</option>
+        <Select label={t('Chart type')} value={chart} onChange={setChart}>
+          <option value="stacked">{t('Chart type: Stacked bar')}</option>
+          <option value="clean">{t('Chart type: Clean energy')}</option>
         </Select>
         <Select
-          label="Quick filters"
+          label={t('Quick filters')}
           value={quickFilter}
           onChange={(value) => {
             setQuickFilter(value);
             setSource('');
           }}
         >
-          <option value="">Quick filters</option>
+          <option value="">{t('Quick filters')}</option>
           {categories.map((entry) => (
             <option key={entry} value={entry}>
-              {entry}
+              {t(entry)}
             </option>
           ))}
         </Select>
         <Button className="toolbar-text-button" onClick={reset}>
-          Reset filters
+          {t('Reset filters')}
         </Button>
       </div>
-      {report && (
+      {report && visibleDays.some(({ entry }) => entry.mix !== null) && (
         <>
           <MixChart
             report={report}
@@ -348,11 +372,15 @@ export function EnergyMix() {
           <MixTable report={report} days={visibleDays} selectedSources={selectedSources} />
         </>
       )}
-      {!report && (
-        <p className="metadata" role="status">
-          {error ? 'The demo forecast could not be loaded.' : 'Loading demo energy forecast…'}
-        </p>
+      {report && !visibleDays.some(({ entry }) => entry.mix !== null) && (
+        <p className="panel data-state">{t('No forecast data for the selected days.')}</p>
       )}
+      {!report &&
+        (error ? (
+          <DataError error={error} fallback="Could not load the energy forecast." retry={retry} />
+        ) : (
+          <LoadingPanel />
+        ))}
     </>
   );
 }

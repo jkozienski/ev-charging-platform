@@ -1,3 +1,4 @@
+import { usePreferences } from '../../app/Preferences';
 import { ChevronDown, Search, SlidersHorizontal } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 
@@ -76,10 +77,11 @@ export function SegmentedControl<T extends string | number>({
 }
 
 export function ViewSettings({ children }: { children: ReactNode }) {
+  const { t } = usePreferences();
   return (
     <details className="view-settings">
       <summary className="button">
-        <SlidersHorizontal size={14} aria-hidden="true" /> View settings
+        <SlidersHorizontal size={14} aria-hidden="true" /> {t('View settings')}
       </summary>
       <div className="view-settings__panel">{children}</div>
     </details>

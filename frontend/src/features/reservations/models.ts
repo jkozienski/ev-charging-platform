@@ -20,7 +20,7 @@ export interface Reservation extends Period {
   stationId: string;
   duration: Duration;
   clean: number | null;
-  owner: 'demo-user' | 'other';
+  owner: 'self' | 'other';
   cancelled: boolean;
 }
 

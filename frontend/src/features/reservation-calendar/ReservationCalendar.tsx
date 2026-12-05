@@ -1,9 +1,11 @@
+import { usePreferences } from '../../app/Preferences';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { paths } from '../../app/routes';
 import { Button, IconButton } from '../../components/ui/Button';
 import { SegmentedControl, ViewSettings } from '../../components/ui/Controls';
+import { DataError, LoadingPanel } from '../../components/ui/DataState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import {
   makeTimeline,
@@ -12,17 +14,7 @@ import {
   TimelineTrack,
 } from '../../components/ui/Timeline';
 import type { TimelineScale } from '../../components/ui/Timeline';
-import {
-  formatDay,
-  formatPeriod,
-  formatTimestamp,
-  instantMs,
-  isoInstant,
-  localFields,
-  monthStart,
-  shiftDay,
-  timeZone,
-} from '../../lib/time';
+import { instantMs, isoInstant, localFields, monthStart, shiftDay, timeZone } from '../../lib/time';
 import { useChargingWindows } from '../energy/useChargingWindows';
 import type { Period } from '../reservations/models';
 import { availabilityNow, overlaps } from '../reservations/models';
@@ -47,6 +39,7 @@ function Shade({
   period: Period;
   type: 'past' | 'recommended' | 'maintenance';
 }) {
+  const { t, format } = usePreferences();
   const position = timelineSpan(scale, period);
   return (
     position && (
@@ -56,18 +49,20 @@ function Shade({
         aria-hidden={type !== 'maintenance'}
         title={
           type === 'maintenance'
-            ? `Scheduled maintenance until ${formatTimestamp(period.end)}`
+            ? t('Scheduled maintenance until {end}', { end: format.formatTimestamp(period.end) })
             : undefined
         }
       >
-        {type === 'maintenance' ? 'Scheduled maintenance' : null}
+        {type === 'maintenance' ? t('Scheduled maintenance') : null}
       </span>
     )
   );
 }
 
 export function ReservationCalendar() {
-  const { schedule, now, failed, openBooking } = useReservations();
+  const { t, format } = usePreferences();
+  const { formatDay, formatPeriod } = format;
+  const { schedule, now, error, retry, openBooking } = useReservations();
   const today = localFields(now).date;
   const [search, setSearch] = useSearchParams();
   const [date, setDate] = useState<string>();
@@ -86,10 +81,12 @@ export function ReservationCalendar() {
     startDay,
     endDay,
     view === 'day' ? 4 : view === 'week' ? 'date' : 'month',
+    format,
   );
   const recommended = useChargingWindows(shiftDay(today, 1), shiftDay(today, 3), 3).data?.[0];
   const quickBooking =
     schedule &&
+    !error &&
     showRecommended &&
     view === 'day' &&
     recommended &&
@@ -122,10 +119,10 @@ export function ReservationCalendar() {
   return (
     <>
       <PageHeader
-        title="Reservation Calendar"
+        title={t('Reservation Calendar')}
         actions={
           <Button variant="primary" onClick={() => openBooking({ stationId: selected?.id })}>
-            Create reservation
+            {t('Create reservation')}
           </Button>
         }
       />
@@ -134,18 +131,27 @@ export function ReservationCalendar() {
           <div className="calendar-navigation">
             <IconButton
               icon={ChevronLeft}
-              label="Previous period"
+              label={t('Previous period')}
               onClick={() => changePeriod(-1)}
             />
-            <Button onClick={() => setDate(undefined)}>Today</Button>
-            <IconButton icon={ChevronRight} label="Next period" onClick={() => changePeriod(1)} />
+            <Button onClick={() => setDate(undefined)}>{t('Today')}</Button>
+            <IconButton
+              icon={ChevronRight}
+              label={t('Next period')}
+              onClick={() => changePeriod(1)}
+            />
           </div>
-          <SegmentedControl label="Calendar view" options={views} value={view} onChange={setView} />
+          <SegmentedControl
+            label={t('Calendar view')}
+            options={views.map(({ value, label }) => ({ value, label: t(label) }))}
+            value={view}
+            onChange={setView}
+          />
           <StationSelect
             stations={schedule?.stations ?? []}
-            label="Filter by charging station"
+            label={t('Filter by charging station')}
             value={selected?.id ?? ''}
-            placeholder={`Station: All (${schedule?.stations.length ?? 0})`}
+            placeholder={t('Station: All ({count})', { count: schedule?.stations.length ?? 0 })}
             onChange={(station) => setSearch(station ? { station } : {})}
           />
           <ViewSettings>
@@ -155,7 +161,7 @@ export function ReservationCalendar() {
                 checked={showOthers}
                 onChange={(event) => setShowOthers(event.currentTarget.checked)}
               />{' '}
-              Other reservations
+              {t('Other reservations')}
             </label>
             <label>
               <input
@@ -163,7 +169,7 @@ export function ReservationCalendar() {
                 checked={showRecommended}
                 onChange={(event) => setShowRecommended(event.currentTarget.checked)}
               />{' '}
-              Recommended clean period
+              {t('Recommended clean period')}
             </label>
             <label>
               <input
@@ -171,33 +177,41 @@ export function ReservationCalendar() {
                 checked={showPast}
                 onChange={(event) => setShowPast(event.currentTarget.checked)}
               />{' '}
-              Past periods
+              {t('Past periods')}
             </label>
           </ViewSettings>
         </div>
         <div className="chart-legend">
           <span>
-            <i className="calendar-key calendar-key--mine" aria-hidden="true" /> Your reservations
+            <i className="calendar-key calendar-key--mine" aria-hidden="true" />{' '}
+            {t('Your reservations')}
           </span>
           <span>
-            <i className="calendar-key calendar-key--other" aria-hidden="true" /> Other reservations
+            <i className="calendar-key calendar-key--other" aria-hidden="true" />{' '}
+            {t('Other reservations')}
           </span>
           <span>
-            <i className="calendar-key calendar-key--clean" aria-hidden="true" /> Recommended clean
+            <i className="calendar-key calendar-key--clean" aria-hidden="true" />{' '}
+            {t('Recommended clean')}
           </span>
           <span>
-            <i className="calendar-key calendar-key--past" aria-hidden="true" /> Past / Unavailable
+            <i className="calendar-key calendar-key--past" aria-hidden="true" />{' '}
+            {t('Past / Unavailable')}
           </span>
         </div>
       </div>
-      {schedule ? (
-        <section className="table-frame calendar-frame" aria-label="Charging station schedule">
+      {schedule && visible.length > 0 ? (
+        <section className="table-frame calendar-frame" aria-label={t('Charging station schedule')}>
           <div className="timeline calendar-timeline">
             <TimelineHeader
               scale={scale}
               dayLabel={(day) => {
                 const relative =
-                  day === today ? ' (Today)' : day === shiftDay(today, 1) ? ' (Tomorrow)' : '';
+                  day === today
+                    ? ` (${t('Today')})`
+                    : day === shiftDay(today, 1)
+                      ? ` (${t('Tomorrow')})`
+                      : '';
                 return formatDay(day, 'weekday') + relative;
               }}
               label={
@@ -207,9 +221,11 @@ export function ReservationCalendar() {
               }
             >
               <div className="calendar-station-header">
-                <strong>Charging station</strong>
+                <strong>{t('Charging station')}</strong>
                 <span>
-                  {visible.length} {visible.length === 1 ? 'station' : 'stations'}
+                  {t(visible.length === 1 ? '{count} station' : '{count} stations', {
+                    count: visible.length,
+                  })}
                 </span>
               </div>
             </TimelineHeader>
@@ -226,7 +242,7 @@ export function ReservationCalendar() {
                   </div>
                   <AvailabilityBadge
                     compact
-                    value={availabilityNow(station, schedule.reservations, now)}
+                    value={error ? undefined : availabilityNow(station, schedule.reservations, now)}
                   />
                 </div>
                 <TimelineTrack scale={scale}>
@@ -248,8 +264,13 @@ export function ReservationCalendar() {
                       className="timeline-bar calendar-quick-reserve"
                       type="button"
                       style={timelineSpan(scale, quickBooking.period)}
-                      title={`Reserve ${station.location}: ${formatPeriod(quickBooking.period.start, quickBooking.period.end)}`}
-                      aria-label={`Reserve recommended window at ${station.location}`}
+                      title={t('Reserve {location}: {period}', {
+                        location: station.location,
+                        period: formatPeriod(quickBooking.period.start, quickBooking.period.end),
+                      })}
+                      aria-label={t('Reserve recommended window at {location}', {
+                        location: station.location,
+                      })}
                       onClick={() =>
                         openBooking({
                           stationId: station.id,
@@ -258,13 +279,13 @@ export function ReservationCalendar() {
                         })
                       }
                     >
-                      + Reserve
+                      + {t('Reserve')}
                     </button>
                   )}
                   {now >= scale.start && now < scale.end && (
                     <span
                       className="timeline-now"
-                      title="Current time"
+                      title={t('Current time')}
                       style={{ left: `${scale.percentAt(now)}%` }}
                     />
                   )}
@@ -282,17 +303,18 @@ export function ReservationCalendar() {
                             style={position}
                             title={period}
                           >
-                            Reserved <span className="sr-only">{period}</span>
+                            {t('Reserved')}
+                            <span className="sr-only">{period}</span>
                           </span>
                         )
                       );
                     return (
                       <Link
                         key={reservation.id}
-                        to={`${paths.reservations}?reservation=${reservation.id}`}
+                        to={`${paths.reservations}?reservation=${encodeURIComponent(reservation.id)}`}
                         className="timeline-bar calendar-bar--mine"
                         style={position}
-                        aria-label={`Open ${reservation.id}, ${period}`}
+                        aria-label={t('Open {id}, {period}', { id: reservation.id, period })}
                         title={`${reservation.id} · ${period}`}
                       >
                         {reservation.id}
@@ -304,12 +326,16 @@ export function ReservationCalendar() {
             ))}
           </div>
         </section>
+      ) : schedule ? (
+        <p className="panel data-state">{t('No stations are available in the schedule.')}</p>
+      ) : error ? (
+        <DataError error={error} fallback="Could not load the charging schedule." retry={retry} />
       ) : (
-        <p className="metadata" role="status">
-          {failed ? 'Could not load the demo schedule.' : 'Loading demo schedule…'}
-        </p>
+        <LoadingPanel />
       )}
-      <p className="metadata">UK time ({timeZone}) · Station badges show availability now</p>
+      <p className="metadata">
+        {t('UK time ({zone})', { zone: timeZone })} · {t('Station badges show availability now')}
+      </p>
     </>
   );
 }

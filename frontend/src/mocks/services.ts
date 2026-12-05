@@ -97,14 +97,14 @@ export function createMockServices(clock: () => number = Date.now) {
         id: `RES-${nextId++}`,
         end: endOfBooking(request.start, request.duration),
         clean: estimate.clean,
-        owner: 'demo-user',
+        owner: 'self',
         cancelled: false,
       };
       return save(reservation, [...schedule.reservations, reservation]);
     },
     async cancelBooking(id) {
       const reservation = schedule.reservations.find(
-        (entry) => entry.id === id && entry.owner === 'demo-user',
+        (entry) => entry.id === id && entry.owner === 'self',
       );
       if (!reservation)
         throw new ReservationError('not-found', 'This reservation could not be found.');

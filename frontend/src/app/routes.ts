@@ -8,16 +8,17 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import type { Message } from '../locales/messages';
 
 interface WorkspacePage {
   path: string;
-  label: string;
-  title?: string;
+  label: Message;
+  title?: Message;
   icon: LucideIcon;
 }
 
 interface NavigationGroup {
-  label: string;
+  label: Message;
   pages: WorkspacePage[];
 }
 
@@ -57,7 +58,7 @@ export const settingsPage: WorkspacePage = {
   icon: Settings,
 };
 
-export const workspacePages: (WorkspacePage & { group?: string })[] = [
+export const workspacePages: (WorkspacePage & { group?: Message })[] = [
   ...navigationGroups.flatMap(({ label, pages }) =>
     pages.map((page) => ({ ...page, group: label })),
   ),

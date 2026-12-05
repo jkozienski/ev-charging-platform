@@ -1,7 +1,9 @@
+import { usePreferences } from '../../app/Preferences';
 import { Kanban, List } from 'lucide-react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { SearchInput, SegmentedControl, Select, ViewSettings } from '../../components/ui/Controls';
+import { DataError, LoadingPanel } from '../../components/ui/DataState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StationSelect } from './StationSelect';
 import { dayStart, instantMs, localFields, shiftDay } from '../../lib/time';
@@ -20,27 +22,27 @@ const statuses: readonly ReservationStatus[] = [
   'completed',
   'cancelled',
 ];
-const views = [
-  {
-    value: 'list',
-    label: (
-      <>
-        <List size={14} aria-hidden="true" /> List
-      </>
-    ),
-  },
-  {
-    value: 'board',
-    label: (
-      <>
-        <Kanban size={14} aria-hidden="true" /> Board
-      </>
-    ),
-  },
-] as const;
-
 export function MyReservations() {
-  const { now, schedule, failed, cancelBooking } = useReservations();
+  const { t } = usePreferences();
+  const { now, schedule, error, retry, cancelBooking } = useReservations();
+  const views = [
+    {
+      value: 'list',
+      label: (
+        <>
+          <List size={14} aria-hidden="true" /> {t('List')}
+        </>
+      ),
+    },
+    {
+      value: 'board',
+      label: (
+        <>
+          <Kanban size={14} aria-hidden="true" /> {t('Board')}
+        </>
+      ),
+    },
+  ] as const;
   const [search, setSearch] = useSearchParams();
   const [query, setQuery] = useState('');
   const [stationFilter, setStationFilter] = useState('');
@@ -56,7 +58,7 @@ export function MyReservations() {
   const entries = (schedule?.reservations ?? [])
     .flatMap<ReservationEntry>((reservation) => {
       const station = stations.find(({ id }) => id === reservation.stationId);
-      if (!station || reservation.owner !== 'demo-user') return [];
+      if (!station || reservation.owner !== 'self') return [];
       return [{ reservation, station, status: reservationStatus(reservation, now) }];
     })
     .sort((a, b) => instantMs(a.reservation.start) - instantMs(b.reservation.start));
@@ -83,7 +85,7 @@ export function MyReservations() {
   const groupByStation = view === 'board' && groupBy === 'station';
   const labels = groupByStation
     ? stations.map(({ id, location }) => ({ key: id, name: location }))
-    : statuses.map((key) => ({ key, name: statusLabels[key] }));
+    : statuses.map((key) => ({ key, name: t(statusLabels[key]) }));
   const groups = labels
     .map(({ key, name }) => ({
       key,
@@ -119,10 +121,10 @@ export function MyReservations() {
     <div className="reservations-layout">
       <div className="reservations-content">
         <PageHeader
-          title="My Reservations"
+          title={t('My Reservations')}
           actions={
             <SegmentedControl
-              label="Reservation view"
+              label={t('Reservation view')}
               options={views}
               value={view}
               onChange={setView}
@@ -132,39 +134,43 @@ export function MyReservations() {
         <div className="section-heading">
           <div className="workspace-toolbar">
             <SearchInput
-              label="Search reservations"
-              placeholder="Search"
+              label={t('Search reservations')}
+              placeholder={t('Search')}
               value={query}
               onChange={setQuery}
             />
             {view === 'list' && (
-              <Select label="Date range" value={dateFilter} onChange={setDateFilter}>
-                <option value="">Date range</option>
-                <option value="today">Today</option>
-                <option value="next-week">Next 7 days</option>
-                <option value="past">Past reservations</option>
+              <Select label={t('Date range')} value={dateFilter} onChange={setDateFilter}>
+                <option value="">{t('Date range')}</option>
+                <option value="today">{t('Today')}</option>
+                <option value="next-week">{t('Next 7 days')}</option>
+                <option value="past">{t('Past reservations')}</option>
               </Select>
             )}
             <StationSelect
               value={stationFilter}
               stations={stations}
               onChange={setStationFilter}
-              placeholder={view === 'board' ? 'Station: All' : 'Charging station'}
+              placeholder={t(view === 'board' ? 'Station: All' : 'Charging station')}
             />
             {view === 'list' && (
               <>
-                <Select label="Reservation status" value={statusFilter} onChange={setStatusFilter}>
-                  <option value="">Status</option>
+                <Select
+                  label={t('Reservation status')}
+                  value={statusFilter}
+                  onChange={setStatusFilter}
+                >
+                  <option value="">{t('Status')}</option>
                   {statuses.map((status) => (
                     <option key={status} value={status}>
-                      {statusLabels[status]}
+                      {t(statusLabels[status])}
                     </option>
                   ))}
                 </Select>
-                <Select label="Quick filters" value={quickFilter} onChange={setQuickFilter}>
-                  <option value="">Quick filters</option>
-                  <option value="can-cancel">Cancellable</option>
-                  <option value="clean">With clean forecast</option>
+                <Select label={t('Quick filters')} value={quickFilter} onChange={setQuickFilter}>
+                  <option value="">{t('Quick filters')}</option>
+                  <option value="can-cancel">{t('Cancellable')}</option>
+                  <option value="clean">{t('With clean forecast')}</option>
                 </Select>
               </>
             )}
@@ -177,15 +183,15 @@ export function MyReservations() {
                   checked={hideEmpty}
                   onChange={(event) => setHideEmpty(event.currentTarget.checked)}
                 />{' '}
-                Hide empty groups
+                {t('Hide empty groups')}
               </label>
             </ViewSettings>
           ) : (
             <div className="workspace-toolbar">
-              <span className="metadata">Group by</span>
-              <Select label="Group by" value={groupBy} onChange={setGroupBy}>
-                <option value="status">Status</option>
-                <option value="station">Charging station</option>
+              <span className="metadata">{t('Group by')}</span>
+              <Select label={t('Group by')} value={groupBy} onChange={setGroupBy}>
+                <option value="status">{t('Status')}</option>
+                <option value="station">{t('Charging station')}</option>
               </Select>
             </div>
           )}
@@ -194,7 +200,7 @@ export function MyReservations() {
           <>
             {!filtered.length && (
               <p className="metadata" role="status">
-                No reservations match these filters.
+                {t('No reservations match these filters.')}
               </p>
             )}
             <ReservationView
@@ -203,10 +209,10 @@ export function MyReservations() {
               onSelect={selectReservation}
             />
           </>
+        ) : error ? (
+          <DataError error={error} fallback="Could not load the charging schedule." retry={retry} />
         ) : (
-          <p className="metadata" role="status">
-            {failed ? 'Could not load demo reservations.' : 'Loading demo reservations…'}
-          </p>
+          <LoadingPanel />
         )}
       </div>
       {selected && (

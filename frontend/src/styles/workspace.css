@@ -46,19 +46,6 @@
   font: var(--font-meta);
 }
 
-.mobile-demo-label {
-  display: none;
-}
-
-@media (max-width: 47.99rem) {
-  .mobile-demo-label {
-    display: block;
-    padding: var(--space-1) var(--space-4);
-    border-block-end: var(--border);
-    background: var(--color-surface-subtle);
-  }
-}
-
 .numeric {
   text-align: end;
 }
@@ -438,4 +425,44 @@
 .button--primary:disabled {
   background: var(--color-surface-hover);
   border-color: var(--color-border);
+}
+
+.data-state {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  color: var(--color-text-secondary);
+}
+
+.skeleton-row {
+  display: block;
+  inline-size: min(100%, 34rem);
+  block-size: var(--space-4);
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-hover);
+}
+
+.skeleton-row:nth-of-type(3) {
+  inline-size: min(75%, 24rem);
+}
+
+.skeleton-row:last-child {
+  inline-size: min(55%, 16rem);
+}
+
+.settings-panel {
+  justify-items: stretch;
+  max-inline-size: 36rem;
+}
+
+@media (max-width: 39.99rem) {
+  .page-header {
+    flex-wrap: wrap;
+  }
+
+  .table-frame,
+  .overview-chart__scroll {
+    scrollbar-width: thin;
+  }
 }

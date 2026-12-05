@@ -1,12 +1,13 @@
 import { Select } from '../../components/ui/Controls';
+import { usePreferences } from '../../app/Preferences';
 import type { Station } from './models';
 
 export function StationSelect({
   stations,
   value,
   onChange,
-  label = 'Charging station',
-  placeholder = 'Charging station',
+  label,
+  placeholder,
   includeAll = true,
   id,
 }: {
@@ -18,10 +19,11 @@ export function StationSelect({
   includeAll?: boolean;
   id?: string;
 }) {
+  const { t } = usePreferences();
   return (
-    <Select id={id} label={label} value={value} onChange={onChange}>
+    <Select id={id} label={label ?? t('Charging station')} value={value} onChange={onChange}>
       <option value="" disabled={!includeAll}>
-        {placeholder}
+        {placeholder ?? t('Charging station')}
       </option>
       {stations.map((station) => (
         <option key={station.id} value={station.id}>

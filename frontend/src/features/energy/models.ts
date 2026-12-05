@@ -26,6 +26,12 @@ export interface EnergyMixReport {
   days: readonly DayMix[];
   average: GenerationMix | null;
   cleanestDay: string | null;
+  intervals: readonly CleanInterval[];
+}
+
+export interface CleanInterval {
+  start: string;
+  clean: number | null;
 }
 
 export interface ChargingWindow {

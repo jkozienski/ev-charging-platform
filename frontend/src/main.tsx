@@ -15,6 +15,7 @@ import './styles/ui.css';
 import './styles/layout.css';
 import './styles/workspace.css';
 import { App } from './app/App';
+import { PreferencesProvider } from './app/Preferences';
 
 const root = document.getElementById('root');
 
@@ -25,7 +26,9 @@ if (!root) {
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <App />
+      <PreferencesProvider>
+        <App />
+      </PreferencesProvider>
     </BrowserRouter>
   </StrictMode>,
 );

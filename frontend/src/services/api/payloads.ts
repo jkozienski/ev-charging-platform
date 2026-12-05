@@ -1,0 +1,148 @@
+import { sources } from '../../features/energy/models';
+import type {
+  ChargingWindow,
+  CleanInterval,
+  DayMix,
+  EnergyMixReport,
+  GenerationMix,
+} from '../../features/energy/models';
+import type { Period, Reservation, Station } from '../../features/reservations/models';
+import { dayStart, hourMs, instantMs, isDuration } from '../../lib/time';
+import type { BookingEstimate } from '../contracts';
+import { ApiError } from './client';
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function text(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+function identifier(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9_-]*$/i.test(value);
+}
+function percentage(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100;
+}
+function nullable<T>(check: (value: unknown) => value is T) {
+  return (value: unknown): value is T | null => value === null || check(value);
+}
+function list<T>(value: unknown, check: (value: unknown) => value is T): value is T[] {
+  return Array.isArray(value) && value.every(check);
+}
+function count(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+function date(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  try {
+    return Number.isFinite(dayStart(value));
+  } catch {
+    return false;
+  }
+}
+function timestamp(value: unknown): value is string {
+  if (typeof value !== 'string' || !/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) return false;
+  try {
+    return Number.isFinite(instantMs(value));
+  } catch {
+    return false;
+  }
+}
+function period(value: unknown): value is Period {
+  return (
+    record(value) &&
+    timestamp(value.start) &&
+    timestamp(value.end) &&
+    instantMs(value.end) > instantMs(value.start)
+  );
+}
+function mix(value: unknown): value is GenerationMix {
+  return record(value) && sources.every((source) => percentage(value[source]));
+}
+function daily(value: unknown): value is DayMix {
+  return (
+    record(value) &&
+    date(value.day) &&
+    nullable(mix)(value.mix) &&
+    nullable(percentage)(value.clean) &&
+    count(value.reportedIntervals) &&
+    count(value.expectedIntervals) &&
+    value.reportedIntervals <= value.expectedIntervals
+  );
+}
+function interval(value: unknown): value is CleanInterval {
+  return record(value) && timestamp(value.start) && nullable(percentage)(value.clean);
+}
+function chargingWindow(value: unknown): value is ChargingWindow {
+  return record(value) && period(value) && percentage(value.clean);
+}
+function station(value: unknown): value is Station {
+  return (
+    record(value) &&
+    identifier(value.id) &&
+    text(value.name) &&
+    text(value.location) &&
+    count(value.power) &&
+    (value.connector === 'CCS2' || value.connector === 'Type 2') &&
+    nullable(period)(value.maintenance)
+  );
+}
+function reservation(value: unknown): value is Reservation {
+  return (
+    record(value) &&
+    period(value) &&
+    identifier(value.id) &&
+    identifier(value.stationId) &&
+    typeof value.duration === 'number' &&
+    isDuration(value.duration) &&
+    instantMs(value.end) - instantMs(value.start) === value.duration * hourMs &&
+    nullable(percentage)(value.clean) &&
+    (value.owner === 'self' || value.owner === 'other') &&
+    typeof value.cancelled === 'boolean'
+  );
+}
+
+export function readSnapshot(value: unknown): EnergyMixReport {
+  if (
+    !record(value) ||
+    !list(value.days, daily) ||
+    !nullable(mix)(value.average) ||
+    !nullable(date)(value.cleanestDay) ||
+    !list(value.intervals, interval)
+  )
+    throw new ApiError('payload');
+  return {
+    days: [...value.days].sort((a, b) => a.day.localeCompare(b.day)),
+    average: value.average,
+    cleanestDay: value.cleanestDay,
+    intervals: [...value.intervals].sort((a, b) => instantMs(a.start) - instantMs(b.start)),
+  };
+}
+export function readWindows(value: unknown) {
+  if (!list(value, chargingWindow)) throw new ApiError('payload');
+  return value;
+}
+export function readStations(value: unknown) {
+  if (!list(value, station)) throw new ApiError('payload');
+  return value;
+}
+export function readReservations(value: unknown) {
+  if (!list(value, reservation)) throw new ApiError('payload');
+  return value;
+}
+export function readReservation(value: unknown) {
+  if (!reservation(value)) throw new ApiError('payload');
+  return value;
+}
+export function readAvailability(value: unknown): BookingEstimate {
+  if (
+    !record(value) ||
+    !nullable(percentage)(value.clean) ||
+    (value.availability !== 'available' &&
+      value.availability !== 'occupied' &&
+      value.availability !== 'unavailable')
+  ) {
+    throw new ApiError('payload');
+  }
+  return { availability: value.availability, clean: value.clean };
+}
