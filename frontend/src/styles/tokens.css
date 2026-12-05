@@ -24,6 +24,7 @@
   --font-label: 500 0.75rem / 1rem var(--font-family);
   --font-section-label: 700 0.6875rem / 0.875rem var(--font-family);
   --font-body: 0.875rem / 1.25rem var(--font-family);
+  --font-table: 0.8125rem / 1.125rem var(--font-family);
   --font-nav: 500 0.875rem / 1.25rem var(--font-family);
   --font-section: 600 1rem / 1.375rem var(--font-family);
   --font-page-title: 600 1.5rem / 1.75rem var(--font-family);

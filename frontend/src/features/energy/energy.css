@@ -1,0 +1,89 @@
+.energy-chart {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.energy-chart__rows {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-start: var(--space-1);
+}
+
+.energy-chart__row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 3fr) minmax(0, 8fr) minmax(3rem, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  font: var(--font-label);
+}
+
+.energy-chart__row strong {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.energy-chart__bar {
+  display: flex;
+  block-size: var(--space-6);
+  overflow: hidden;
+  border: var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.forecast-note {
+  color: var(--color-warning);
+}
+
+.forecast-coverage {
+  margin-block-start: var(--space-2);
+}
+
+.chart-legend .source-color {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: var(--radius-xs);
+}
+
+.source-color--wind {
+  background: var(--color-primary);
+}
+
+.source-color--clean {
+  background: var(--color-success);
+}
+
+.source-color--nuclear {
+  border-inline-end: var(--border);
+  background: var(--color-selected);
+}
+
+.source-color--other {
+  background: var(--color-surface-hover);
+}
+
+.average-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.average-cell__track {
+  inline-size: 4rem;
+  block-size: 0.375rem;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--color-surface-hover);
+}
+
+.average-cell__track > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--color-text-muted);
+}
+
+.average-cell--clean .average-cell__track > span {
+  background: var(--color-success);
+}

@@ -1,0 +1,222 @@
+import { Kanban, List } from 'lucide-react';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { SearchInput, SegmentedControl, Select, ViewSettings } from '../../components/ui/Controls';
+import { PageHeader } from '../../components/ui/PageHeader';
+import { StationSelect } from './StationSelect';
+import { dayStart, instantMs, localFields, shiftDay } from '../../lib/time';
+import { reservationStatus } from './models';
+import type { ReservationStatus } from './models';
+import { statusLabels } from './ReservationBadges';
+import { ReservationDetails } from './ReservationDetails';
+import { ReservationBoard, ReservationList } from './ReservationViews';
+import type { ReservationEntry } from './ReservationViews';
+import { useReservations } from './useReservations';
+import './reservations.css';
+
+const statuses: readonly ReservationStatus[] = [
+  'upcoming',
+  'in-progress',
+  'completed',
+  'cancelled',
+];
+const views = [
+  {
+    value: 'list',
+    label: (
+      <>
+        <List size={14} aria-hidden="true" /> List
+      </>
+    ),
+  },
+  {
+    value: 'board',
+    label: (
+      <>
+        <Kanban size={14} aria-hidden="true" /> Board
+      </>
+    ),
+  },
+] as const;
+
+export function MyReservations() {
+  const { now, schedule, failed, cancelBooking } = useReservations();
+  const [search, setSearch] = useSearchParams();
+  const [query, setQuery] = useState('');
+  const [stationFilter, setStationFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [quickFilter, setQuickFilter] = useState('');
+  const [hideEmpty, setHideEmpty] = useState(false);
+  const [groupBy, setGroupBy] = useState('status');
+  const view = search.get('view') === 'board' ? 'board' : 'list';
+  const stations = schedule?.stations ?? [];
+  const today = localFields(now).date;
+  const term = query.trim().toLowerCase();
+  const entries = (schedule?.reservations ?? [])
+    .flatMap<ReservationEntry>((reservation) => {
+      const station = stations.find(({ id }) => id === reservation.stationId);
+      if (!station || reservation.owner !== 'demo-user') return [];
+      return [{ reservation, station, status: reservationStatus(reservation, now) }];
+    })
+    .sort((a, b) => instantMs(a.reservation.start) - instantMs(b.reservation.start));
+  const filtered = entries.filter(({ reservation, station, status }) => {
+    const start = instantMs(reservation.start);
+    if (stationFilter && stationFilter !== station.id) return false;
+    if (
+      term &&
+      ![reservation.id, station.name, station.id, station.location].some((text) =>
+        text.toLowerCase().includes(term),
+      )
+    )
+      return false;
+    if (statusFilter && view === 'list' && statusFilter !== status) return false;
+    if (quickFilter === 'can-cancel' && view === 'list' && status !== 'upcoming') return false;
+    if (quickFilter === 'clean' && view === 'list' && reservation.clean === null) return false;
+    if (view === 'board') return true;
+    if (dateFilter === 'today')
+      return start < dayStart(shiftDay(today, 1)) && instantMs(reservation.end) > dayStart(today);
+    if (dateFilter === 'next-week') return now <= start && start < dayStart(shiftDay(today, 7));
+    if (dateFilter === 'past') return instantMs(reservation.end) <= now;
+    return true;
+  });
+  const groupByStation = view === 'board' && groupBy === 'station';
+  const labels = groupByStation
+    ? stations.map(({ id, location }) => ({ key: id, name: location }))
+    : statuses.map((key) => ({ key, name: statusLabels[key] }));
+  const groups = labels
+    .map(({ key, name }) => ({
+      key,
+      name,
+      entries: filtered.filter(
+        (entry) => (groupByStation ? entry.station.id : entry.status) === key,
+      ),
+    }))
+    .filter((group) => !hideEmpty || group.entries.length > 0);
+  const requested = search.get('reservation');
+  const selected =
+    requested === null && view === 'list'
+      ? entries.find(({ reservation }) => instantMs(reservation.start) > now)
+      : entries.find(({ reservation }) => reservation.id === requested);
+
+  function selectReservation(id: string) {
+    setSearch(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set('reservation', id);
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  function setView(nextView: 'list' | 'board') {
+    setSearch(nextView === 'board' ? { view: 'board' } : {});
+  }
+
+  const ReservationView = view === 'list' ? ReservationList : ReservationBoard;
+  return (
+    <div className="reservations-layout">
+      <div className="reservations-content">
+        <PageHeader
+          title="My Reservations"
+          actions={
+            <SegmentedControl
+              label="Reservation view"
+              options={views}
+              value={view}
+              onChange={setView}
+            />
+          }
+        />
+        <div className="section-heading">
+          <div className="workspace-toolbar">
+            <SearchInput
+              label="Search reservations"
+              placeholder="Search"
+              value={query}
+              onChange={setQuery}
+            />
+            {view === 'list' && (
+              <Select label="Date range" value={dateFilter} onChange={setDateFilter}>
+                <option value="">Date range</option>
+                <option value="today">Today</option>
+                <option value="next-week">Next 7 days</option>
+                <option value="past">Past reservations</option>
+              </Select>
+            )}
+            <StationSelect
+              value={stationFilter}
+              stations={stations}
+              onChange={setStationFilter}
+              placeholder={view === 'board' ? 'Station: All' : 'Charging station'}
+            />
+            {view === 'list' && (
+              <>
+                <Select label="Reservation status" value={statusFilter} onChange={setStatusFilter}>
+                  <option value="">Status</option>
+                  {statuses.map((status) => (
+                    <option key={status} value={status}>
+                      {statusLabels[status]}
+                    </option>
+                  ))}
+                </Select>
+                <Select label="Quick filters" value={quickFilter} onChange={setQuickFilter}>
+                  <option value="">Quick filters</option>
+                  <option value="can-cancel">Cancellable</option>
+                  <option value="clean">With clean forecast</option>
+                </Select>
+              </>
+            )}
+          </div>
+          {view === 'list' ? (
+            <ViewSettings>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={hideEmpty}
+                  onChange={(event) => setHideEmpty(event.currentTarget.checked)}
+                />{' '}
+                Hide empty groups
+              </label>
+            </ViewSettings>
+          ) : (
+            <div className="workspace-toolbar">
+              <span className="metadata">Group by</span>
+              <Select label="Group by" value={groupBy} onChange={setGroupBy}>
+                <option value="status">Status</option>
+                <option value="station">Charging station</option>
+              </Select>
+            </div>
+          )}
+        </div>
+        {schedule ? (
+          <>
+            {!filtered.length && (
+              <p className="metadata" role="status">
+                No reservations match these filters.
+              </p>
+            )}
+            <ReservationView
+              groups={groups}
+              selectedId={selected?.reservation.id}
+              onSelect={selectReservation}
+            />
+          </>
+        ) : (
+          <p className="metadata" role="status">
+            {failed ? 'Could not load demo reservations.' : 'Loading demo reservations…'}
+          </p>
+        )}
+      </div>
+      {selected && (
+        <ReservationDetails
+          key={selected.reservation.id}
+          {...selected}
+          onClose={() => selectReservation('')}
+          onCancel={cancelBooking}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,144 @@
+.timeline {
+  --timeline-left: 50%;
+}
+
+.timeline-row {
+  display: grid;
+  grid-template-columns: minmax(0, var(--timeline-left)) minmax(0, 1fr);
+  min-block-size: 2.75rem;
+}
+
+.timeline-row + .timeline-row {
+  border-block-start: var(--border);
+}
+
+.timeline-row:not(.timeline-head):hover {
+  background: var(--color-surface-subtle);
+}
+
+.timeline-cell {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-end: var(--border);
+}
+
+.timeline-head {
+  min-block-size: 0;
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font: var(--font-label);
+}
+
+.timeline-days {
+  display: flex;
+  border-block-end: var(--border);
+}
+
+.timeline-days__label {
+  min-inline-size: 0;
+  padding: var(--space-1);
+  font: var(--font-section-label);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.timeline-days__label:only-child {
+  inline-size: 100%;
+}
+
+.timeline-days__label + .timeline-days__label {
+  border-inline-start: var(--border);
+}
+
+.timeline-times {
+  position: relative;
+  block-size: var(--space-6);
+  font: var(--font-meta);
+  font-variant-numeric: tabular-nums;
+}
+
+.timeline-times span {
+  position: absolute;
+  inset-block-start: var(--space-1);
+  padding-inline-start: var(--space-1);
+  white-space: nowrap;
+}
+
+.timeline-track {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.timeline-grid-line,
+.timeline-now {
+  position: absolute;
+  inset-block: 0;
+  inline-size: 1px;
+  background: var(--color-border);
+  pointer-events: none;
+}
+
+.timeline-now {
+  z-index: 1;
+  inline-size: 2px;
+  background: var(--color-warning);
+}
+
+.timeline-bar {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 50%;
+  display: block;
+  min-inline-size: 0;
+  block-size: var(--space-6);
+  translate: 0 -50%;
+  padding: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  font: var(--font-label);
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-bar--best {
+  background: var(--color-success);
+  color: var(--color-on-primary);
+}
+
+.timeline-bar--alternate {
+  border: var(--border);
+  background: var(--color-selected);
+  color: var(--color-text);
+}
+
+.timeline-shade {
+  position: absolute;
+  inset-block: 0;
+  overflow: hidden;
+}
+
+.timeline-shade--past {
+  background: var(--color-surface-hover);
+  opacity: 0.7;
+}
+
+.timeline-shade--recommended {
+  border-inline: 1px solid var(--color-success);
+  background: var(--color-success-surface);
+  opacity: 0.8;
+}
+
+.timeline-shade--maintenance {
+  display: grid;
+  align-items: center;
+  padding-inline: var(--space-2);
+  border-inline: var(--border);
+  background: var(--color-surface-subtle);
+  color: var(--color-text-secondary);
+  font: var(--font-meta);
+  white-space: nowrap;
+}

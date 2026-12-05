@@ -101,7 +101,7 @@ test('opens the reservation dialog with keyboard focus and returns it on dismiss
   await expect(dialog).toBeVisible();
   await expect(close).toBeFocused();
   await page.keyboard.press('Tab');
-  await expect(cancel).toBeFocused();
+  await expect(dialog.getByRole('combobox', { name: 'Charging station' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(trigger).toBeFocused();

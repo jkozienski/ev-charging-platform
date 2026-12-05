@@ -38,10 +38,10 @@ export function GlobalHeader({
         <Breadcrumbs group={group} page={page} />
       </div>
       <div className="global-header__actions">
-        <div className="energy-api">
+        <div className="energy-api" title="Forecasts and reservations use demo data">
           <span className="energy-api__dot" aria-hidden="true" />
           <span>Energy API</span>
-          <span className="energy-api__state">Not connected</span>
+          <span className="energy-api__state">Demo data</span>
         </div>
         <Button variant="primary" onClick={onCreateReservation} aria-haspopup="dialog">
           <span aria-hidden="true">+</span> Create reservation

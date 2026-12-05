@@ -1,15 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Outlet, matchPath, useLocation } from 'react-router-dom';
 import { appName, workspacePages } from '../../app/routes';
-import { Button } from '../ui/Button';
-import { Dialog } from '../ui/Dialog';
+import { ReservationProvider } from '../../features/reservations/ReservationProvider';
+import { useReservations } from '../../features/reservations/useReservations';
 import { GlobalHeader } from './GlobalHeader';
 import { Sidebar } from './Sidebar';
 
 export function AppLayout() {
+  return (
+    <ReservationProvider>
+      <WorkspaceLayout />
+    </ReservationProvider>
+  );
+}
+
+function WorkspaceLayout() {
   const { pathname } = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [reservationOpen, setReservationOpen] = useState(false);
+  const { openBooking } = useReservations();
 
   const page = workspacePages.find(({ path }) => matchPath(path, pathname));
   const label = page?.label ?? 'Page not found';
@@ -29,23 +37,15 @@ export function AppLayout() {
         page={label}
         sidebarOpen={sidebarOpen}
         onSidebarToggle={() => setSidebarOpen((open) => !open)}
-        onCreateReservation={() => setReservationOpen(true)}
+        onCreateReservation={() => openBooking()}
       />
+      <p className="mobile-demo-label metadata">Demo data</p>
       <div className="workspace">
         <Sidebar open={sidebarOpen} />
         <main className="workspace__main" id="main-content" tabIndex={-1}>
           <Outlet />
         </main>
       </div>
-      <Dialog
-        title="Create reservation"
-        closeLabel="Close dialog"
-        open={reservationOpen}
-        onClose={() => setReservationOpen(false)}
-        footer={<Button onClick={() => setReservationOpen(false)}>Cancel</Button>}
-      >
-        <p>Reservation booking is under development.</p>
-      </Dialog>
     </div>
   );
 }

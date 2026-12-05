@@ -1,0 +1,100 @@
+.booking-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.booking-form__times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.booking-form__times + p {
+  margin-block-start: calc(-1 * var(--space-3));
+}
+
+.form-field {
+  display: grid;
+  gap: var(--space-1);
+  font: var(--font-label);
+}
+
+.form-field .select-control select,
+.form-field input {
+  background: var(--color-surface);
+  font: var(--font-body);
+}
+
+.form-field input {
+  font-variant-numeric: tabular-nums;
+}
+
+.booking-form__time-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.booking-form__time-input svg {
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.booking-form .segments--duration {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.segments--duration button {
+  min-block-size: var(--control-height);
+  padding-inline: var(--space-1);
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+}
+
+.booking-form .segments--duration button[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-selected);
+}
+
+.booking-summary {
+  padding: var(--space-4);
+  border: var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+}
+
+.booking-summary dd {
+  font: 500 var(--font-table);
+}
+
+.booking-summary .clean-value {
+  font-weight: 600;
+}
+
+.booking-availability {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-2);
+  border-block-start: var(--border);
+  color: var(--color-text-secondary);
+  font: var(--font-label);
+}
+
+.booking-availability--available {
+  color: var(--color-success);
+}
+
+.booking-availability--occupied,
+.booking-availability--unavailable {
+  color: var(--color-error);
+}

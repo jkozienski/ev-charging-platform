@@ -1,0 +1,109 @@
+.calendar-navigation {
+  display: inline-flex;
+  align-items: center;
+}
+
+.calendar-navigation .button {
+  border-radius: 0;
+  border-inline: 0;
+}
+
+.calendar-navigation .icon-button:first-child {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.calendar-navigation .icon-button:last-child {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.calendar-key {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-xs);
+}
+
+.calendar-key--mine,
+.calendar-bar--mine {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.calendar-key--other,
+.calendar-bar--other {
+  background: var(--color-text-muted);
+  color: var(--color-on-primary);
+}
+
+.calendar-key--clean {
+  border: 1px solid var(--color-success);
+  background: var(--color-success-surface);
+}
+
+.calendar-key--past {
+  border: var(--border);
+  background: var(--color-surface-hover);
+}
+
+.calendar-frame {
+  flex: 1;
+  min-block-size: min(39rem, 65vh);
+}
+
+.calendar-timeline {
+  --timeline-left: 25%;
+  min-inline-size: 57.5rem;
+}
+
+.calendar-timeline .timeline-row:not(.timeline-head) {
+  min-block-size: var(--app-header-height);
+}
+
+.calendar-station-header,
+.calendar-station {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+}
+
+.calendar-station-header strong {
+  text-transform: uppercase;
+}
+
+.calendar-station {
+  font: var(--font-table);
+}
+
+.calendar-station > div {
+  min-inline-size: 0;
+}
+
+.calendar-station .metadata {
+  margin-block-start: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-bar--mine,
+.calendar-bar--other {
+  block-size: var(--control-height);
+  padding-block: var(--space-2);
+}
+
+.calendar-bar--mine:hover {
+  background: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+.calendar-quick-reserve {
+  border: 1px solid var(--color-success);
+  background: var(--color-success-surface);
+  color: var(--color-success);
+}
+
+.calendar-quick-reserve:hover {
+  background: var(--color-surface);
+}
