@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import {
+  ConfigurationError,
+  readDatabaseUrl,
+  readServerConfig,
+} from '../../src/config/environment.ts';
+
+const pooled = 'postgresql://role:example@ep-test-pooler.example.com/testdb?sslmode=verify-full';
+const direct = 'postgresql://role:example@ep-test.example.com/testdb?sslmode=verify-full';
+
+test('reads the runtime URL and defaults without needing the migration URL', () => {
+  assert.deepEqual(readServerConfig({ DATABASE_URL: pooled }), {
+    databaseUrl: pooled,
+    port: 3000,
+    corsOrigins: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+  });
+});
+
+test('accepts a configured port and normalizes duplicate allowed origins', () => {
+  const config = readServerConfig({
+    DATABASE_URL: pooled,
+    NODE_ENV: 'production',
+    PORT: '8080',
+    CORS_ORIGINS:
+      ' https://planner.example.com, https://preview.example.com,https://planner.example.com ',
+  });
+  assert.equal(config.port, 8080);
+  assert.deepEqual(config.corsOrigins, [
+    'https://planner.example.com',
+    'https://preview.example.com',
+  ]);
+});
+
+test('validates missing and malformed database URLs without including the value in errors', () => {
+  assert.throws(() => readServerConfig({}), { message: 'DATABASE_URL is required.' });
+  for (const invalid of [
+    'bad-secret',
+    'https://role:bad-secret@example.com/testdb',
+    'postgresql://role:bad%secret@example.com/testdb',
+    'postgresql://role:bad-secret@example.com',
+    'postgresql://role:bad-secret@example.com/testdb#fragment',
+    'postgresql://example.com/testdb',
+  ]) {
+    assert.throws(() => readServerConfig({ DATABASE_URL: invalid }), {
+      message: 'DATABASE_URL must be a PostgreSQL connection URL.',
+    });
+  }
+});
+
+test('requires a separate direct URL for migrations and rejects a Neon pooler endpoint', () => {
+  assert.equal(readDatabaseUrl({ DATABASE_URL_DIRECT: direct }, 'DATABASE_URL_DIRECT'), direct);
+  assert.throws(() => readDatabaseUrl({ DATABASE_URL: pooled }, 'DATABASE_URL_DIRECT'), {
+    message: 'DATABASE_URL_DIRECT is required.',
+  });
+  assert.throws(() => readDatabaseUrl({ DATABASE_URL_DIRECT: pooled }, 'DATABASE_URL_DIRECT'), {
+    message: 'DATABASE_URL_DIRECT must use the direct PostgreSQL endpoint.',
+  });
+});
+
+test('rejects invalid modes, ports and unrestricted or non-origin CORS values', () => {
+  const runtime = { DATABASE_URL: pooled };
+  assert.throws(() => readServerConfig({ ...runtime, NODE_ENV: 'staging' }), ConfigurationError);
+  for (const port of ['0', '65536', '', '1.5', '0xBB8']) {
+    assert.throws(() => readServerConfig({ ...runtime, PORT: port }), ConfigurationError);
+  }
+  for (const origins of ['*', '', 'null', 'https://example.com/app', 'https://user@example.com']) {
+    assert.throws(
+      () => readServerConfig({ ...runtime, CORS_ORIGINS: origins }),
+      ConfigurationError,
+    );
+  }
+  assert.throws(() => readServerConfig({ ...runtime, NODE_ENV: 'production' }), ConfigurationError);
+});

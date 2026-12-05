@@ -24,6 +24,36 @@ async function commonResponse(route: Route) {
   return route.fulfill({ status: 404 });
 }
 
+test('REST station list stays visible while reservation availability cannot be verified', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(now);
+  let scheduleAvailable = false;
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      if (!scheduleAvailable && new URL(route.request().url()).pathname === '/api/reservations') {
+        return route.fulfill({ status: 404 });
+      }
+      return commonResponse(route);
+    },
+  );
+
+  await page.goto(restUrl('/charging-stations'));
+  const row = page.getByRole('row', { name: /EV-001/ });
+  const reserve = row.getByRole('button', { name: 'Reserve EV-001' });
+  await expect(row).toContainText('London Central');
+  await expect(row).toContainText('Not verified');
+  await expect(reserve).toBeDisabled();
+  await expect(page.getByRole('alert')).toHaveText('Could not load the charging schedule.');
+
+  scheduleAvailable = true;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(row.getByText('Available', { exact: true })).toBeVisible();
+  await expect(reserve).toBeEnabled();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('REST forecast reports real failure and recovery, preserving the last successful refresh time', async ({
   page,
 }) => {

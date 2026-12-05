@@ -12,6 +12,8 @@ import {
 
 export function createRestServices(baseUrl: string, fetcher?: typeof fetch): WorkspaceServices {
   const request = createClient(baseUrl, fetcher);
+  const loadStations = (signal?: AbortSignal) =>
+    request('charging-stations', { signal }).then(readStations);
 
   return {
     forecasts: {
@@ -42,9 +44,10 @@ export function createRestServices(baseUrl: string, fetcher?: typeof fetch): Wor
       },
     },
     reservations: {
+      loadStations,
       async loadSchedule(signal) {
         const [stations, reservations] = await Promise.all([
-          request('charging-stations', { signal }).then(readStations),
+          loadStations(signal),
           request('reservations', { query: { scope: 'schedule' }, signal }).then(readReservations),
         ]);
         if (

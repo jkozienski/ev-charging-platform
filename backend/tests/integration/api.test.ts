@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createApp } from '../../src/app.ts';
+import { DatabaseUnavailableError } from '../../src/errors/database-error.ts';
+import type { Logger } from '../../src/middleware/logger.ts';
+import { serve } from '../fixtures/http.ts';
+
+const allowedOrigin = 'http://localhost:5173';
+const station = {
+  id: 'TEST-001',
+  name: 'Test station',
+  location: 'London',
+  power: 50,
+  connector: 'CCS2',
+  maintenance: null,
+} as const;
+const defaults = {
+  corsOrigins: [allowedOrigin],
+  checkDatabase: async () => {},
+  listStations: async () => [station],
+  logger: () => {},
+};
+
+test('health reports readiness, disables caching, and checks the dependency', async (context) => {
+  let checks = 0;
+  const request = await serve(
+    context,
+    createApp({
+      ...defaults,
+      checkDatabase: async () => {
+        checks += 1;
+      },
+    }),
+  );
+  const response = await request('/api/health');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await response.json(), { status: 'ok' });
+  assert.equal(checks, 1);
+});
+
+test('station list returns the frontend payload and a successful empty collection', async (context) => {
+  let stations: (typeof station)[] = [station];
+  const request = await serve(
+    context,
+    createApp({ ...defaults, listStations: async () => stations }),
+  );
+  const response = await request('/api/charging-stations');
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), [station]);
+
+  stations = [];
+  const empty = await request('/api/charging-stations');
+  assert.equal(empty.status, 200);
+  assert.deepEqual(await empty.json(), []);
+});
+
+test('CORS allows the configured origin and omits the header for other origins', async (context) => {
+  const request = await serve(context, createApp(defaults));
+  const allowed = await request('/api/charging-stations', { headers: { Origin: allowedOrigin } });
+  assert.equal(allowed.headers.get('access-control-allow-origin'), allowedOrigin);
+  assert.match(allowed.headers.get('vary') ?? '', /\bOrigin\b/i);
+  const denied = await request('/api/charging-stations', {
+    headers: { Origin: 'https://elsewhere.example' },
+  });
+  assert.equal(denied.headers.get('access-control-allow-origin'), null);
+  const preflight = await request('/api/charging-stations', {
+    method: 'OPTIONS',
+    headers: { Origin: allowedOrigin, 'Access-Control-Request-Method': 'GET' },
+  });
+  assert.equal(preflight.status, 204);
+  assert.match(preflight.headers.get('access-control-allow-methods') ?? '', /\bGET\b/);
+});
+
+test('unsupported query parameters and routes produce consistent problem responses', async (context) => {
+  const request = await serve(
+    context,
+    createApp({
+      ...defaults,
+      listStations: async () => assert.fail('Unexpected database query'),
+    }),
+  );
+  const invalid = await request('/api/charging-stations?unexpected=value');
+  const missing = await request('/api/missing');
+  for (const [response, status, code] of [
+    [invalid, 400, 'BAD_REQUEST'],
+    [missing, 404, 'NOT_FOUND'],
+  ] as const) {
+    assert.equal(response.status, status);
+    assert.match(response.headers.get('content-type') ?? '', /^application\/problem\+json\b/);
+    const body = await response.json();
+    assert.equal(body.type, 'about:blank');
+    assert.equal(body.status, status);
+    assert.equal(body.code, code);
+    assert.equal(body.requestId, response.headers.get('x-request-id'));
+  }
+});
+
+test('health and station outages return 503 without leaking errors in responses or logs', async (context) => {
+  const logs: Parameters<Logger>[1][] = [];
+  const failure = async () => {
+    throw new DatabaseUnavailableError('private database details');
+  };
+  const request = await serve(
+    context,
+    createApp({
+      ...defaults,
+      checkDatabase: failure,
+      listStations: failure,
+      logger: (_level, event) => logs.push(event),
+    }),
+  );
+  for (const path of ['/api/health', '/api/charging-stations']) {
+    const response = await request(path);
+    assert.equal(response.status, 503);
+    const requestId = response.headers.get('x-request-id');
+    const problem = await response.json();
+    assert.equal(problem.code, 'DATABASE_UNAVAILABLE');
+    assert.equal(problem.detail, 'The database is temporarily unavailable.');
+    assert.equal(problem.requestId, requestId);
+    assert.ok(logs.some((entry) => entry.event === 'http.error' && entry.requestId === requestId));
+    assert.ok(
+      logs.some(
+        (entry) =>
+          entry.event === 'http.request' && entry.status === 503 && entry.requestId === requestId,
+      ),
+    );
+    assert.doesNotMatch(JSON.stringify({ problem, logs }), /private database details/);
+  }
+});
+
+test('unexpected errors return a sanitized 500', async (context) => {
+  const request = await serve(
+    context,
+    createApp({
+      ...defaults,
+      listStations: async () => {
+        throw new Error('private SQL');
+      },
+    }),
+  );
+  const response = await request('/api/charging-stations');
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), {
+    type: 'about:blank',
+    title: 'Internal Server Error',
+    status: 500,
+    detail: 'The request could not be completed.',
+    code: 'INTERNAL_ERROR',
+    requestId: response.headers.get('x-request-id'),
+  });
+});

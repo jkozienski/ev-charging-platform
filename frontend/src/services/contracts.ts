@@ -4,6 +4,7 @@ import type {
   BookingRequest,
   Reservation,
   Schedule,
+  Station,
 } from '../features/reservations/models';
 import type { Duration } from '../lib/time';
 
@@ -29,6 +30,7 @@ export interface ForecastService {
 }
 
 export interface ReservationService {
+  loadStations(signal?: AbortSignal): Promise<readonly Station[]>;
   loadSchedule(signal?: AbortSignal): Promise<Schedule>;
   checkBooking(request: BookingRequest, signal?: AbortSignal): Promise<BookingEstimate>;
   createBooking(request: BookingRequest): Promise<ReservationChange>;

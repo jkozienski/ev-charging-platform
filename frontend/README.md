@@ -32,7 +32,9 @@ The workspace displays UK time (`Europe/London`) with dates and numbers formatte
 
 The app starts in **Demo data** mode without an environment file or a backend. The forecast is synthetic and today deliberately has one missing half-hour interval. Demo bookings use an in-memory schedule that resets on a full reload.
 
-The repository currently has no backend implementation. The frontend REST adapter uses the proposed contract below. To use it with a compatible backend, copy `.env.example` to `.env.local`, set `VITE_DATA_MODE=rest`, configure `VITE_API_BASE_URL`, and restart Vite. Use an HTTP(S) URL or a path served by a same-origin proxy. A separate API origin must allow requests from the frontend origin. All Vite environment variables are public browser configuration.
+The Stage 4 backend serves the charging station list. Follow the [backend setup](../backend/README.md) to start it with PostgreSQL. Copy `.env.example` to `.env.local`, set `VITE_DATA_MODE=rest`, configure `VITE_API_BASE_URL`, and restart Vite. Use an HTTP(S) URL or a path served by a same-origin proxy. A separate API origin must allow requests from the frontend origin. All Vite environment variables are public browser configuration.
+
+The Charging Stations page can show the live station list while the reservation schedule is unavailable. Availability is marked **Not verified** and the reserve action is disabled until a schedule loads. The other endpoints in the proposed contract are planned for later backend stages.
 
 The Energy API indicator in REST mode reflects the outcome of the latest energy mix request. It retains the time of the last successful response when a later request fails. An error in REST mode remains visible and the app stays in REST mode.
 

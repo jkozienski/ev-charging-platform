@@ -1,0 +1,426 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Reservations (List) — EV Charging Planner</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#0052CC',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-hover': '#0065FF',
+        'light-nav-selected-bg': '#E9F2FF',
+        'light-nav-selected-text': '#0052CC',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#172B4D',
+        'light-sidebar': '#FFFFFF',
+        'light-surface-secondary': '#F4F5F7',
+        'light-surface-hover': '#EBECF0',
+        'light-on-surface-secondary': '#42526E',
+        'light-on-surface-muted': '#6B778C',
+        'light-section-label': '#5E6C84',
+        'light-border': '#DFE1E6',
+        'light-success': '#216E4E',
+        'light-on-success': '#FFFFFF',
+        'light-success-bg': '#DFFCF0',
+        'light-warning': '#974F0C',
+        'light-warning-bg': '#FFF7D6',
+        'light-error': '#AE2E24',
+        'light-error-bg': '#FFECEB',
+        'light-info-bg': '#E9F2FF',
+        'dark-primary': '#579DFF',
+        'dark-on-primary': '#1D2125',
+        'dark-primary-hover': '#85B8FF',
+        'dark-nav-selected-bg': '#09326C',
+        'dark-nav-selected-text': '#85B8FF',
+        'dark-surface': '#1D2125',
+        'dark-on-surface': '#DEE4EA',
+        'dark-sidebar': '#1D2125',
+        'dark-surface-elevated': '#22272B',
+        'dark-surface-secondary': '#282E33',
+        'dark-surface-hover': '#2C333A',
+        'dark-on-surface-secondary': '#9FADBC',
+        'dark-on-surface-muted': '#9FADBC',
+        'dark-border': '#3A444D',
+        'dark-success': '#4BCE97',
+        'dark-on-success': '#1D2125',
+        'dark-success-bg': '#164B35',
+        'dark-warning': '#F5CD47',
+        'dark-warning-bg': '#533F04',
+        'dark-error': '#F87168',
+        'dark-error-bg': '#5D1F1A',
+        'dark-info-bg': '#09326C',
+      },
+      borderRadius: {
+        'xs': '2px',
+        'sm': '3px',
+        'DEFAULT': '3px',
+        'md': '4px',
+        'lg': '6px',
+        'full': '9999px',
+      },
+      spacing: {
+        'indicator-w': '3px',
+        'indicator-h': '18px',
+        'space-1': '4px',
+        'space-2': '8px',
+        'space-3': '12px',
+        'space-4': '16px',
+        'space-6': '24px',
+        'space-7': '28px',
+        'space-8': '32px',
+      },
+      fontFamily: {
+        'stat': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'section': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'nav': ['"Inter"', 'sans-serif'],
+        'table': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'metadata': ['"Inter"', 'sans-serif'],
+        'lozenge': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'stat-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'page-title': ['24px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'section-heading': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'nav-item': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'table-cell': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'metadata': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'lozenge': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased min-h-[1024px] flex flex-col" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+  <!-- Global Navigation Bar (56px) -->
+  <header class="h-14 bg-light-surface border-b border-light-border px-space-4 flex items-center justify-between gap-space-4 shrink-0 sticky top-0 z-30">
+    <div class="flex items-center gap-space-3 min-w-0">
+      <button id="sidebarToggleBtn" type="button" aria-label="Toggle sidebar" aria-expanded="true" onclick="const s=document.getElementById(&#39;appSidebar&#39;);if(s){s.classList.toggle(&#39;hidden&#39;);this.setAttribute(&#39;aria-expanded&#39;,String(!s.classList.contains(&#39;hidden&#39;)));}" class="w-7 h-7 inline-flex items-center justify-center rounded-sm border border-light-border bg-light-surface hover:bg-light-surface-hover text-light-on-surface-secondary shrink-0">
+        <i data-lucide="panel-left" class="w-4 h-4"></i>
+      </button>
+      <a href="../overview/EnergyOverview.html" class="flex items-center gap-space-2 text-light-on-surface no-underline shrink-0">
+        <span class="w-6 h-6 rounded-sm bg-light-primary inline-flex items-center justify-center text-light-on-primary">
+          <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+        </span>
+        <span data-design-text-token="body-md" class="font-body text-body-md font-semibold tracking-tight">EV Charging Planner</span>
+      </a>
+      <span class="h-4 w-px bg-light-border hidden sm:inline-block shrink-0" aria-hidden="true"></span>
+      <nav aria-label="Breadcrumb" class="hidden sm:flex items-center gap-space-1 font-label text-label-md text-light-on-surface-muted truncate">
+        <span data-design-text-token="label-md">Charging</span>
+        <span>/</span>
+        <span data-design-text-token="label-md" class="text-light-on-surface font-medium">My Reservations</span>
+      </nav>
+    </div>
+
+    <div class="flex items-center gap-space-2 shrink-0">
+      <div data-api-status="online" title="UK Carbon Intensity API: Online" class="hidden md:inline-flex items-center gap-space-2 h-8 px-space-3 rounded-sm border border-light-border bg-light-surface-secondary">
+        <span class="w-2 h-2 rounded-full bg-light-success shrink-0" aria-hidden="true"></span>
+        <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface font-medium">Energy API Online</span>
+        <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">Last updated: 12:30</span>
+      </div>
+      <a href="../create-reservation/CreateReservationModal.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="shrink-0 inline-flex items-center justify-center gap-space-1 h-8 px-space-3 rounded-sm bg-light-primary hover:bg-light-primary-hover text-light-on-primary font-nav text-nav-item font-medium transition-colors duration-state-change">
+        <span data-design-text-token="nav-item">+ Create reservation</span>
+      </a>
+      <a href="../dark-mode/DarkModeWorkspace.html" aria-label="Switch to dark mode" title="Switch to dark mode" class="w-8 h-8 inline-flex items-center justify-center rounded-sm border border-light-border bg-light-surface hover:bg-light-surface-hover text-light-on-surface-secondary"><i data-lucide="moon" class="w-4 h-4"></i></a>
+      <button type="button" class="shrink-0 h-8 px-space-2 rounded-sm border border-light-border bg-light-surface-secondary hover:bg-light-surface-hover font-label text-label-md text-light-on-surface"><span data-design-text-token="label-md">EN / PL</span></button>
+    </div>
+  </header>
+
+  <div class="flex flex-1 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+    <!-- Left Navigation Sidebar (240px, solid #FFFFFF) -->
+    <aside id="appSidebar" class="w-60 bg-light-sidebar border-r border-light-border flex flex-col shrink-0 min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="pt-space-6 pl-space-6 pr-space-4 pb-space-7 flex items-center gap-space-3">
+        <div class="w-8 h-8 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center shrink-0"><i data-lucide="zap" class="w-4 h-4"></i></div>
+        <div class="min-w-0">
+          <div data-design-text-token="nav-item" class="font-nav text-nav-item font-semibold text-light-on-surface truncate">EV Charging Planner</div>
+          <div data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-muted truncate">Energy management</div>
+        </div>
+      </div>
+
+      <nav aria-label="Sidebar navigation" class="flex flex-col gap-space-7">
+        <div>
+          <div data-design-text-token="lozenge" class="pl-space-6 mb-space-3 font-lozenge text-lozenge uppercase text-light-section-label">PLANNING</div>
+          <ul class="flex flex-col gap-space-1">
+            <li><a href="../overview/EnergyOverview.html" class="flex items-center gap-space-3 h-10 mx-space-2 px-space-4 rounded-sm text-light-on-surface-secondary hover:bg-light-surface-hover font-nav text-nav-item"><i data-lucide="layout-dashboard" stroke-width="1.85" class="w-5 h-5 shrink-0"></i><span data-design-text-token="nav-item">Overview</span></a></li>
+            <li><a href="../energy-mix/EnergyMix.html" class="flex items-center gap-space-3 h-10 mx-space-2 px-space-4 rounded-sm text-light-on-surface-secondary hover:bg-light-surface-hover font-nav text-nav-item"><i data-lucide="pie-chart" stroke-width="1.85" class="w-5 h-5 shrink-0"></i><span data-design-text-token="nav-item">Energy Mix</span></a></li>
+            <li><a href="../charging-planner/ChargingPlanner.html" class="flex items-center gap-space-3 h-10 mx-space-2 px-space-4 rounded-sm text-light-on-surface-secondary hover:bg-light-surface-hover font-nav text-nav-item"><i data-lucide="sliders-horizontal" stroke-width="1.85" class="w-5 h-5 shrink-0"></i><span data-design-text-token="nav-item">Charging Planner</span></a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div data-design-text-token="lozenge" class="pl-space-6 mb-space-3 font-lozenge text-lozenge uppercase text-light-section-label">CHARGING</div>
+          <ul class="flex flex-col gap-space-1">
+            <li><a href="../charging-stations/ChargingStations.html" class="flex items-center gap-space-3 h-10 mx-space-2 px-space-4 rounded-sm text-light-on-surface-secondary hover:bg-light-surface-hover font-nav text-nav-item"><i data-lucide="plug-zap" stroke-width="1.85" class="w-5 h-5 shrink-0"></i><span data-design-text-token="nav-item">Charging Stations</span></a></li>
+            <li>
+              <a href="../my-reservations-list/MyReservationsList.html" class="relative flex items-center gap-space-3 h-10 mx-space-2 px-space-4 rounded-sm bg-light-nav-selected-bg text-light-nav-selected-text font-nav text-nav-item">
+                <span class="absolute left-0 top-1/2 -translate-y-1/2 w-indicator-w h-indicator-h bg-light-primary rounded-xs" aria-hidden="true"></span>
+                <i data-lucide="list-checks" stroke-width="1.85" class="w-5 h-5 text-light-nav-selected-text shrink-0"></i>
+                <span data-design-text-token="nav-item">My Reservations</span>
+              </a>
+            </li>
+            <li><a href="../reservation-calendar/ReservationCalendar.html" class="flex items-center gap-space-3 h-10 mx-space-2 px-space-4 rounded-sm text-light-on-surface-secondary hover:bg-light-surface-hover font-nav text-nav-item"><i data-lucide="calendar-days" stroke-width="1.85" class="w-5 h-5 shrink-0"></i><span data-design-text-token="nav-item">Reservation Calendar</span></a></li>
+          </ul>
+        </div>
+      </nav>
+
+      <div class="border-t border-light-border mx-space-4 my-space-4"></div>
+
+      <a href="#" class="flex items-center gap-space-3 h-10 mx-space-2 px-space-4 rounded-sm text-light-on-surface-secondary hover:bg-light-surface-hover font-nav text-nav-item">
+        <i data-lucide="settings" stroke-width="1.85" class="w-5 h-5 shrink-0"></i>
+        <span data-design-text-token="nav-item">Settings</span>
+      </a>
+    </aside>
+
+    <!-- Main Workspace + Reservation Details -->
+    <div class="flex-1 flex min-w-0 bg-light-surface">
+      <main class="flex-1 p-space-6 min-w-0 flex flex-col gap-space-4">
+        <div class="flex items-center justify-between gap-space-4">
+          <h1 data-design-text-token="page-title" class="font-title text-page-title text-light-on-surface">My Reservations</h1>
+
+          <!-- List / Board Switcher -->
+          <div class="inline-flex items-center border border-light-border rounded-sm bg-light-surface-secondary p-0.5">
+            <a href="../my-reservations-list/MyReservationsList.html" class="inline-flex items-center gap-space-1 h-7 px-space-3 rounded-xs bg-light-surface text-light-primary font-label text-label-md font-medium border border-light-border">
+              <i data-lucide="list" class="w-3.5 h-3.5"></i>
+              <span data-design-text-token="label-md">List</span>
+            </a>
+            <a href="../my-reservations-board/MyReservationsBoard.html" class="inline-flex items-center gap-space-1 h-7 px-space-3 rounded-xs text-light-on-surface-secondary hover:text-light-on-surface font-label text-label-md">
+              <i data-lucide="kanban" class="w-3.5 h-3.5"></i>
+              <span data-design-text-token="label-md">Board</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Compact Filter Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-space-2">
+          <div class="flex flex-wrap items-center gap-space-2">
+            <label class="relative flex items-center w-48">
+              <span class="sr-only font-label text-label-md" data-design-text-token="label-md">Search reservations</span>
+              <span class="absolute left-space-2 text-light-on-surface-muted pointer-events-none"><i data-lucide="search" class="w-4 h-4"></i></span>
+              <input type="search" placeholder="Search" class="w-full h-8 pl-8 pr-space-2 rounded-sm border border-light-border bg-light-surface text-light-on-surface placeholder:text-light-on-surface-muted font-table text-table-cell focus:border-light-primary focus:ring-1 focus:ring-light-primary focus:outline-none">
+            </label>
+            <button type="button" class="inline-flex items-center gap-space-1 h-8 px-space-3 rounded-sm bg-light-surface-secondary hover:bg-light-surface-hover border border-light-border text-light-on-surface font-label text-label-md"><span data-design-text-token="label-md">Date range</span><i data-lucide="chevron-down" class="w-3.5 h-3.5 text-light-on-surface-muted"></i></button>
+            <button type="button" class="inline-flex items-center gap-space-1 h-8 px-space-3 rounded-sm bg-light-surface-secondary hover:bg-light-surface-hover border border-light-border text-light-on-surface font-label text-label-md"><span data-design-text-token="label-md">Charging station</span><i data-lucide="chevron-down" class="w-3.5 h-3.5 text-light-on-surface-muted"></i></button>
+            <button type="button" class="inline-flex items-center gap-space-1 h-8 px-space-3 rounded-sm bg-light-surface-secondary hover:bg-light-surface-hover border border-light-border text-light-on-surface font-label text-label-md"><span data-design-text-token="label-md">Status</span><i data-lucide="chevron-down" class="w-3.5 h-3.5 text-light-on-surface-muted"></i></button>
+            <button type="button" class="inline-flex items-center gap-space-1 h-8 px-space-3 rounded-sm bg-light-surface-secondary hover:bg-light-surface-hover border border-light-border text-light-on-surface font-label text-label-md"><span data-design-text-token="label-md">Quick filters</span><i data-lucide="chevron-down" class="w-3.5 h-3.5 text-light-on-surface-muted"></i></button>
+          </div>
+          <div class="flex items-center gap-space-2">
+            <button type="button" class="inline-flex items-center gap-space-1 h-8 px-space-3 rounded-sm bg-light-surface-secondary hover:bg-light-surface-hover border border-light-border text-light-on-surface font-label text-label-md"><i data-lucide="sliders" class="w-3.5 h-3.5"></i><span data-design-text-token="label-md">View settings</span></button>
+          </div>
+        </div>
+
+        <!-- Jira Backlog-Style Expandable Sections -->
+        <div class="flex flex-col gap-space-3">
+          <!-- Upcoming Section -->
+          <section class="border border-light-border rounded-md bg-light-surface-secondary">
+            <div class="px-space-3 py-space-2 flex items-center justify-between border-b border-light-border">
+              <div class="flex items-center gap-space-2">
+                <i data-lucide="chevron-down" class="w-4 h-4 text-light-on-surface-secondary"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md font-semibold text-light-on-surface">Upcoming</span>
+                <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">(2 reservations)</span>
+              </div>
+              <span data-design-text-token="lozenge" class="px-space-2 py-0.5 rounded-sm bg-light-info-bg text-light-primary font-lozenge text-lozenge tabular-nums">7H TOTAL</span>
+            </div>
+            <div class="bg-light-surface divide-y divide-light-border">
+              <div class="px-space-3 h-10 flex items-center justify-between bg-light-nav-selected-bg">
+                <div class="flex items-center gap-space-3 min-w-0">
+                  <i data-lucide="zap" class="w-4 h-4 text-light-primary shrink-0"></i>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell font-medium text-light-primary tabular-nums">RES-1042</span>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell text-light-on-surface font-medium truncate">EV Station 01 — London Central</span>
+                </div>
+                <div class="flex items-center gap-space-4 shrink-0">
+                  <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">05 Dec, 02:00 – 05:00</span>
+                  <span data-design-text-token="lozenge" class="px-space-1 py-0.5 rounded-xs bg-light-surface-secondary border border-light-border font-lozenge text-lozenge text-light-on-surface-secondary tabular-nums">3H</span>
+                  <span data-design-text-token="lozenge" class="px-space-2 py-0.5 rounded-sm bg-light-info-bg text-light-primary font-lozenge text-lozenge uppercase">UPCOMING</span>
+                  <button type="button" aria-label="More actions" class="text-light-on-surface-muted hover:text-light-on-surface"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+              <div class="px-space-3 h-10 flex items-center justify-between hover:bg-light-surface-hover">
+                <div class="flex items-center gap-space-3 min-w-0">
+                  <i data-lucide="zap" class="w-4 h-4 text-light-primary shrink-0"></i>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell font-medium text-light-primary tabular-nums">RES-1043</span>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell text-light-on-surface font-medium truncate">EV Station 02 — Manchester City Centre</span>
+                </div>
+                <div class="flex items-center gap-space-4 shrink-0">
+                  <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">05 Dec, 23:00 – 06 Dec, 03:00</span>
+                  <span data-design-text-token="lozenge" class="px-space-1 py-0.5 rounded-xs bg-light-surface-secondary border border-light-border font-lozenge text-lozenge text-light-on-surface-secondary tabular-nums">4H</span>
+                  <span data-design-text-token="lozenge" class="px-space-2 py-0.5 rounded-sm bg-light-info-bg text-light-primary font-lozenge text-lozenge uppercase">UPCOMING</span>
+                  <button type="button" aria-label="More actions" class="text-light-on-surface-muted hover:text-light-on-surface"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- In Progress Section -->
+          <section class="border border-light-border rounded-md bg-light-surface-secondary">
+            <div class="px-space-3 py-space-2 flex items-center justify-between border-b border-light-border">
+              <div class="flex items-center gap-space-2">
+                <i data-lucide="chevron-down" class="w-4 h-4 text-light-on-surface-secondary"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md font-semibold text-light-on-surface">In progress</span>
+                <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">(1 reservation)</span>
+              </div>
+            </div>
+            <div class="bg-light-surface divide-y divide-light-border">
+              <div class="px-space-3 h-10 flex items-center justify-between hover:bg-light-surface-hover">
+                <div class="flex items-center gap-space-3 min-w-0">
+                  <i data-lucide="zap" class="w-4 h-4 text-light-primary shrink-0"></i>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell font-medium text-light-primary tabular-nums">RES-1044</span>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell text-light-on-surface font-medium truncate">EV Station 03 — Birmingham New Street</span>
+                </div>
+                <div class="flex items-center gap-space-4 shrink-0">
+                  <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">04 Dec, 11:00 – 13:00</span>
+                  <span data-design-text-token="lozenge" class="px-space-1 py-0.5 rounded-xs bg-light-surface-secondary border border-light-border font-lozenge text-lozenge text-light-on-surface-secondary tabular-nums">2H</span>
+                  <span data-design-text-token="lozenge" class="px-space-2 py-0.5 rounded-sm bg-light-warning-bg text-light-warning font-lozenge text-lozenge uppercase">IN PROGRESS</span>
+                  <button type="button" aria-label="More actions" class="text-light-on-surface-muted hover:text-light-on-surface"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Completed Section -->
+          <section class="border border-light-border rounded-md bg-light-surface-secondary">
+            <div class="px-space-3 py-space-2 flex items-center justify-between border-b border-light-border">
+              <div class="flex items-center gap-space-2">
+                <i data-lucide="chevron-down" class="w-4 h-4 text-light-on-surface-secondary"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md font-semibold text-light-on-surface">Completed</span>
+                <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">(2 reservations)</span>
+              </div>
+            </div>
+            <div class="bg-light-surface divide-y divide-light-border">
+              <div class="px-space-3 h-10 flex items-center justify-between hover:bg-light-surface-hover">
+                <div class="flex items-center gap-space-3 min-w-0">
+                  <i data-lucide="check-square" class="w-4 h-4 text-light-success shrink-0"></i>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell font-medium text-light-on-surface-secondary tabular-nums">RES-1040</span>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell text-light-on-surface truncate">EV Station 01 — London Central</span>
+                </div>
+                <div class="flex items-center gap-space-4 shrink-0">
+                  <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">03 Dec, 01:00 – 04:00</span>
+                  <span data-design-text-token="lozenge" class="px-space-1 py-0.5 rounded-xs bg-light-surface-secondary border border-light-border font-lozenge text-lozenge text-light-on-surface-secondary tabular-nums">3H</span>
+                  <span data-design-text-token="lozenge" class="px-space-2 py-0.5 rounded-sm bg-light-success-bg text-light-success font-lozenge text-lozenge uppercase">COMPLETED</span>
+                  <button type="button" aria-label="More actions" class="text-light-on-surface-muted hover:text-light-on-surface"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+              <div class="px-space-3 h-10 flex items-center justify-between hover:bg-light-surface-hover">
+                <div class="flex items-center gap-space-3 min-w-0">
+                  <i data-lucide="check-square" class="w-4 h-4 text-light-success shrink-0"></i>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell font-medium text-light-on-surface-secondary tabular-nums">RES-1039</span>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell text-light-on-surface truncate">EV Station 05 — Bristol Temple Meads</span>
+                </div>
+                <div class="flex items-center gap-space-4 shrink-0">
+                  <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">02 Dec, 14:00 – 16:00</span>
+                  <span data-design-text-token="lozenge" class="px-space-1 py-0.5 rounded-xs bg-light-surface-secondary border border-light-border font-lozenge text-lozenge text-light-on-surface-secondary tabular-nums">2H</span>
+                  <span data-design-text-token="lozenge" class="px-space-2 py-0.5 rounded-sm bg-light-success-bg text-light-success font-lozenge text-lozenge uppercase">COMPLETED</span>
+                  <button type="button" aria-label="More actions" class="text-light-on-surface-muted hover:text-light-on-surface"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Cancelled Section -->
+          <section class="border border-light-border rounded-md bg-light-surface-secondary">
+            <div class="px-space-3 py-space-2 flex items-center justify-between border-b border-light-border">
+              <div class="flex items-center gap-space-2">
+                <i data-lucide="chevron-down" class="w-4 h-4 text-light-on-surface-secondary"></i>
+                <span data-design-text-token="label-md" class="font-label text-label-md font-semibold text-light-on-surface">Cancelled</span>
+                <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">(1 reservation)</span>
+              </div>
+            </div>
+            <div class="bg-light-surface divide-y divide-light-border">
+              <div class="px-space-3 h-10 flex items-center justify-between hover:bg-light-surface-hover">
+                <div class="flex items-center gap-space-3 min-w-0">
+                  <i data-lucide="x-circle" class="w-4 h-4 text-light-error shrink-0"></i>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell font-medium text-light-on-surface-muted line-through tabular-nums">RES-1038</span>
+                  <span data-design-text-token="table-cell" class="font-table text-table-cell text-light-on-surface-muted truncate">EV Station 04 — Leeds Station Hub</span>
+                </div>
+                <div class="flex items-center gap-space-4 shrink-0">
+                  <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary tabular-nums">01 Dec, 18:00 – 20:00</span>
+                  <span data-design-text-token="lozenge" class="px-space-1 py-0.5 rounded-xs bg-light-surface-secondary border border-light-border font-lozenge text-lozenge text-light-on-surface-secondary tabular-nums">2H</span>
+                  <span data-design-text-token="lozenge" class="px-space-2 py-0.5 rounded-sm bg-light-error-bg text-light-error font-lozenge text-lozenge uppercase">CANCELLED</span>
+                  <button type="button" aria-label="More actions" class="text-light-on-surface-muted hover:text-light-on-surface"><i data-lucide="more-horizontal" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+
+      <!-- Reservation Details Panel -->
+      <aside class="w-80 border-l border-light-border bg-light-surface p-space-4 flex flex-col gap-space-4 shrink-0">
+        <div class="flex items-start justify-between border-b border-light-border pb-space-3">
+          <div>
+            <div data-design-text-token="label-md" class="font-label text-label-md text-light-primary tabular-nums">RES-1042</div>
+            <h2 data-design-text-token="section-heading" class="font-section text-section-heading text-light-on-surface">Reservation details</h2>
+          </div>
+          <button type="button" aria-label="Close panel" class="w-8 h-8 inline-flex items-center justify-center rounded-sm text-light-on-surface-secondary hover:bg-light-surface-hover"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+
+        <div class="flex flex-col gap-space-3 border-b border-light-border pb-space-4">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary">Status</span>
+            <span data-design-text-token="lozenge" class="px-space-2 py-0.5 rounded-sm bg-light-info-bg text-light-primary font-lozenge text-lozenge uppercase">UPCOMING</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary">Charging station</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">EV-001 · London Central</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary">Start time</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface tabular-nums">05 Dec 2026, 02:00</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary">End time</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface tabular-nums">05 Dec 2026, 05:00</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary">Duration</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-light-on-surface">3 hours</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="metadata" class="font-metadata text-metadata text-light-on-surface-secondary">Est. clean energy</span>
+            <span data-design-text-token="lozenge" class="px-space-2 py-0.5 rounded-sm bg-light-success-bg text-light-success font-lozenge text-lozenge tabular-nums">86.2% CLEAN</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-space-2">
+          <button type="button" class="inline-flex items-center justify-center gap-space-2 h-8 px-space-3 rounded-sm bg-light-surface-secondary hover:bg-light-surface-hover border border-light-border text-light-on-surface font-label text-label-md w-full">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span data-design-text-token="label-md">Export to CSV</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center gap-space-2 h-8 px-space-3 rounded-sm bg-light-surface-secondary hover:bg-light-surface-hover border border-light-border text-light-on-surface font-label text-label-md w-full">
+            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+            <span data-design-text-token="label-md">Export to calendar</span>
+          </button>
+          <button type="button" class="inline-flex items-center justify-center h-8 px-space-3 rounded-sm bg-light-error-bg hover:bg-light-surface-hover border border-light-border text-light-error font-label text-label-md font-medium w-full mt-space-2">
+            <span data-design-text-token="label-md">Cancel reservation</span>
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+
+
+</body></html>

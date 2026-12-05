@@ -1,0 +1,43 @@
+import { createDatabasePool } from './config/database.ts';
+import { ConfigurationError, readServerConfig } from './config/environment.ts';
+import { createApp } from './app.ts';
+import { logJson } from './middleware/logger.ts';
+import { createStationRepository } from './repositories/charging-stations.ts';
+import { checkDatabase } from './repositories/health.ts';
+import { createStationService } from './services/charging-stations.ts';
+
+function start() {
+  const { port, corsOrigins, databaseUrl } = readServerConfig(process.env);
+  const pool = createDatabasePool(databaseUrl);
+  pool.on('error', () => logJson('error', { event: 'database.idle_connection_error' }));
+
+  const app = createApp({
+    corsOrigins,
+    checkDatabase: () => checkDatabase(pool),
+    listStations: createStationService(createStationRepository(pool)),
+  });
+  const server = app.listen(port, () => logJson('info', { event: 'server.listening', port }));
+  server.once('error', () => {
+    logJson('error', { event: 'server.listen_failed', port });
+    process.exitCode = 1;
+    void pool.end();
+  });
+
+  function shutdown() {
+    process.off('SIGINT', shutdown);
+    process.off('SIGTERM', shutdown);
+    server.close(() => void pool.end());
+  }
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+}
+
+try {
+  start();
+} catch (error) {
+  logJson('error', {
+    event: 'server.start_failed',
+    detail: error instanceof ConfigurationError ? error.message : 'Backend startup failed.',
+  });
+  process.exitCode = 1;
+}

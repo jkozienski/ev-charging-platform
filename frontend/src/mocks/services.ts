@@ -70,6 +70,10 @@ export function createMockServices(clock: () => number = Date.now) {
   };
 
   const reservations: ReservationService = {
+    async loadStations(signal) {
+      signal?.throwIfAborted();
+      return schedule.stations;
+    },
     async loadSchedule(signal) {
       signal?.throwIfAborted();
       return schedule;

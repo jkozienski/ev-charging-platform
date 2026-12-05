@@ -3,7 +3,10 @@ import { useEffect, useState } from 'react';
 type RequestState<T> =
   { data: T; error?: never } | { data?: never; error: Error } | { data?: never; error?: never };
 
-export function useRequest<T>(load: (signal: AbortSignal) => Promise<T>, revision = 0) {
+export function useRequest<T>(
+  load: ((signal: AbortSignal) => Promise<T>) | undefined,
+  revision = 0,
+) {
   const [result, setResult] = useState<{
     load: typeof load;
     revision: number;
@@ -12,6 +15,7 @@ export function useRequest<T>(load: (signal: AbortSignal) => Promise<T>, revisio
   }>();
 
   useEffect(() => {
+    if (!load) return;
     const controller = new AbortController();
     void load(controller.signal).then(
       (data) => {
@@ -32,6 +36,6 @@ export function useRequest<T>(load: (signal: AbortSignal) => Promise<T>, revisio
   }, [load, revision]);
 
   const state: RequestState<T> =
-    result?.load === load && result.revision === revision ? result.state : {};
+    result && result.load === load && result.revision === revision ? result.state : {};
   return { ...state, lastSuccessAt: result?.lastSuccessAt };
 }

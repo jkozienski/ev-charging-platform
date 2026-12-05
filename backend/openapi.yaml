@@ -1,0 +1,98 @@
+openapi: 3.1.0
+info:
+  title: EV Charging Planner API
+  version: 0.1.0
+servers:
+  - url: http://localhost:3000/api
+paths:
+  /health:
+    get:
+      summary: Check API readiness and database connectivity
+      responses:
+        '200':
+          description: The database answered a connectivity check.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    const: ok
+        '400':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /charging-stations:
+    get:
+      summary: List charging stations in identifier order
+      responses:
+        '200':
+          description: The configured stations. An empty database returns an empty array.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChargingStation'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+components:
+  schemas:
+    ChargingStation:
+      type: object
+      required: [id, name, location, power, connector, maintenance]
+      properties:
+        id:
+          type: string
+          pattern: '^[A-Za-z0-9][A-Za-z0-9_-]*$'
+        name:
+          type: string
+        location:
+          type: string
+        power:
+          description: Charging power in kW.
+          type: integer
+          minimum: 1
+        connector:
+          type: string
+          enum: [CCS2, Type 2]
+        maintenance:
+          type: [object, 'null']
+          required: [start, end]
+          properties:
+            start:
+              type: string
+              format: date-time
+            end:
+              type: string
+              format: date-time
+    Problem:
+      type: object
+      required: [type, title, status, detail, code, requestId]
+      properties:
+        type:
+          const: about:blank
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          enum: [BAD_REQUEST, NOT_FOUND, DATABASE_UNAVAILABLE, INTERNAL_ERROR]
+        requestId:
+          type: string
+          format: uuid
+  responses:
+    Problem:
+      description: Error response with a request ID for log correlation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
