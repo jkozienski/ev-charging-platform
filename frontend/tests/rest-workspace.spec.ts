@@ -354,8 +354,11 @@ test('REST board keeps the duration badge inside the card with reservation detai
         : commonResponse(route),
   );
   await page.goto(restUrl('/my-reservations'));
-  await page.getByRole('button', { name: 'Board', exact: true }).click();
-  const card = page.getByRole('button', { name: new RegExp(id) });
+  const boardToggle = page.getByRole('button', { name: 'Board', exact: true });
+  await boardToggle.click();
+  await expect(boardToggle).toHaveAttribute('aria-pressed', 'true');
+  const upcoming = page.getByRole('region', { name: 'Upcoming', exact: true });
+  const card = upcoming.getByRole('button', { name: new RegExp(id) });
   await card.click();
   await expect(page.getByRole('complementary', { name: 'Reservation details' })).toContainText(id);
   await expect(card.getByTitle(id, { exact: true })).toHaveText(id);
