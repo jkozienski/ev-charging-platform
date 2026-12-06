@@ -30,6 +30,8 @@ The migration tracks applied SQL files in `public.schema_migrations` and uses a 
 
 Use the exact browser origin in `CORS_ORIGINS`, including the port when it is non-default. Run `npm run build` followed by `npm start` to start the compiled API.
 
+Set `TRUST_PROXY` to the comma-separated IPs or CIDR ranges of your reverse proxies. Leave it empty for direct access. The API applies per-IP limits of 120 requests per minute and 20 reservation writes per minute. Limits are held per process and return `429 RATE_LIMITED` with `Retry-After`.
+
 ## API and verification
 
 | Endpoint                                   | Successful response                                                                                                                                                                                   |
@@ -55,6 +57,8 @@ The client requests `/generation/{from}/{to}` from the current London midnight t
 The client checks the response schema and filters out out-of-range, off-grid, and incorrectly sized slots. It sorts valid slots, coalesces identical duplicates, and discards conflicting duplicates. Averages use available slots, with all slots weighted equally. Biomass, nuclear, hydro, wind, and solar count as clean. The clean share is capped at 100% to absorb potential rounding in upstream shares. Missing values carry no weight. Empty days have `null` averages, and only complete days qualify for `cleanestDay`.
 
 One in-memory entry is shared across requests for the current three-day range. Concurrent cache misses share one fetch. After expiration, a failed refresh can serve an eligible same-range entry with `forecast.status: stale`, its original `fetchedAt`, and `ageSeconds`. The cache invalidates when the date range changes, when explicitly cleared by the forecast service, or on server restart. Each process owns its own cache. The TTL is measured from retrieval because the generation endpoint does not publish an exact refresh boundary in its response headers or documentation.
+
+The cache waits 30 seconds after a failed refresh before attempting the same range again. During that cooldown it serves an eligible stale forecast or returns the original upstream error.
 
 The client retries transient network errors, attempt timeouts, HTTP 429, and HTTP 5xx up to twice. Backoff starts at 250 ms and doubles. `Retry-After` is honoured within the 2-second delay budget. For a longer requested delay, the client returns an error or the cache serves eligible stale data. Schema failures and other HTTP errors skip retries.
 
@@ -94,6 +98,6 @@ npm run build
 
 The Node test runner covers configuration, Express response contracts, CORS, and sanitized failures. Forecast tests mock upstream HTTP and control the clock to cover filtering, missing and duplicate slots, DST, retries, cache expiration and coalescing, and stale fallback. Optimizer tests cover each duration, ties, date boundaries, gaps, and cache reuse across endpoints. The coverage report lists modules loaded by those tests.
 
-To run the PostgreSQL tests, provision a disposable local database or a dedicated Neon test branch and database. Set `TEST_DATABASE_URL` to its **direct** connection URL in an ignored `backend/.env.test` file or in your shell, then run `npm run test:db`. Use a role that can create schemas and install trusted extensions in that database. The suite creates and removes uniquely named test schemas and checks real migrations, seed idempotency, persisted reservations, session isolation, and concurrent conflict handling through the PostgreSQL repository.
+To run the PostgreSQL tests, provision a disposable local database or a dedicated Neon test branch and database. Set `TEST_DATABASE_URL` to its **direct** connection URL in an ignored `backend/.env.test` file or in your shell, then run `npm run test:db`. Use a role that can create schemas and install trusted extensions in that database. The suite creates and removes uniquely named test schemas and checks real migrations, seed idempotency, persisted reservations, session isolation, and concurrent conflict handling through the PostgreSQL repository. Run `npm run test:coverage:db` to include these tests in the coverage summary and `coverage/lcov.info`.
 
 For the browser smoke test, start both applications with the REST settings above, set `EV_TEST_STAGE4_FRONTEND_URL` to the running frontend origin, and run `npm test -- tests/stage-four-live.spec.ts` from `frontend/`. Browser setup is documented in the [frontend README](../frontend/README.md).

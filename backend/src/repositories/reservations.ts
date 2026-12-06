@@ -37,10 +37,31 @@ function toReservation(row: ReservationRow): Reservation {
 const maintenanceOverlaps = `s.maintenance_start IS NOT NULL AND
   tstzrange(s.maintenance_start, s.maintenance_end, '[)') && tstzrange($2, $3, '[)')`;
 
+export async function retryRolledBackWrite<T>(write: () => Promise<T>): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    // PostgreSQL guarantees that these errors rolled back the failed statement.
+    if (
+      error instanceof Error &&
+      'code' in error &&
+      (error.code === '40P01' || error.code === '40001')
+    )
+      return write();
+    throw error;
+  }
+}
+
 export function createReservationRepository(database: Pick<Pool, 'query'>) {
-  async function query<Row extends QueryResultRow>(sql: string, values: unknown[]) {
+  async function query<Row extends QueryResultRow>(
+    sql: string,
+    values: unknown[],
+    retryWrite = false,
+  ) {
     try {
-      return await database.query<Row>(sql, values);
+      return await (retryWrite
+        ? retryRolledBackWrite(() => database.query<Row>(sql, values))
+        : database.query<Row>(sql, values));
     } catch (error) {
       if (error instanceof Error && 'code' in error && 'constraint' in error) {
         if (error.code === '23P01' && error.constraint === 'reservations_no_overlap') {
@@ -133,6 +154,7 @@ export function createReservationRepository(database: Pick<Pool, 'query'>) {
         SELECT request.failure, booking.*, true AS owned FROM request LEFT JOIN booking ON true
       `,
         [stationId, new Date(start), new Date(end), duration, ownerHash, newSession],
+        true,
       );
       const row = rows[0];
       if (!row) throw new Error('Booking query returned no result.');
@@ -151,6 +173,7 @@ export function createReservationRepository(database: Pick<Pool, 'query'>) {
           )
       `,
         [id, ownerHash],
+        true,
       );
       if (rowCount === 1) return;
 

@@ -1,4 +1,27 @@
+import { isIP } from 'node:net';
+
 export class ConfigurationError extends Error {}
+
+export function readTrustedProxies(env: NodeJS.ProcessEnv): string[] {
+  const configured = env.TRUST_PROXY?.trim();
+  if (!configured) return [];
+  const proxies = configured.split(',').map((address) => address.trim());
+  for (const proxy of proxies) {
+    const [address = '', prefix, ...extra] = proxy.split('/');
+    const family = isIP(address);
+    if (
+      !family ||
+      extra.length ||
+      (prefix !== undefined &&
+        (!/^\d+$/.test(prefix) || Number(prefix) < 1 || Number(prefix) > (family === 4 ? 32 : 128)))
+    ) {
+      throw new ConfigurationError(
+        'TRUST_PROXY must contain comma-separated IP addresses or CIDR ranges.',
+      );
+    }
+  }
+  return proxies;
+}
 
 function positiveInt(value: string | undefined, variable: string, fallback: number, max: number) {
   if (value === undefined) return fallback;

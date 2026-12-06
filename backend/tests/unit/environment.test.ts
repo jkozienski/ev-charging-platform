@@ -5,10 +5,23 @@ import {
   readDatabaseUrl,
   readForecastConfig,
   readServerConfig,
+  readTrustedProxies,
 } from '../../src/config/environment.ts';
 
 const pooled = 'postgresql://role:example@ep-test-pooler.example.com/testdb?sslmode=verify-full';
 const direct = 'postgresql://role:example@ep-test.example.com/testdb?sslmode=verify-full';
+
+test('only trusts explicitly configured proxy IPs and CIDR ranges', () => {
+  assert.deepEqual(readTrustedProxies({}), []);
+  assert.deepEqual(readTrustedProxies({ TRUST_PROXY: ' 192.0.2.4, 198.51.100.0/24, ::1/128 ' }), [
+    '192.0.2.4',
+    '198.51.100.0/24',
+    '::1/128',
+  ]);
+  for (const value of ['true', '1', '0.0.0.0/0', '::/0', '192.0.2.1/33', '::1/129', '192.0.2.4,']) {
+    assert.throws(() => readTrustedProxies({ TRUST_PROXY: value }), ConfigurationError);
+  }
+});
 
 test('validates forecast timeouts and converts cache durations to milliseconds', () => {
   assert.deepEqual(readForecastConfig({}), {

@@ -5,6 +5,11 @@ const problems = {
     detail: 'This endpoint accepts no query parameters.',
   },
   NOT_FOUND: { status: 404, title: 'Not Found', detail: 'The requested endpoint does not exist.' },
+  RATE_LIMITED: {
+    status: 429,
+    title: 'Too Many Requests',
+    detail: 'Wait before sending another request. See the Retry-After header.',
+  },
   INVALID_RESERVATION: {
     status: 400,
     title: 'Bad Request',

@@ -14,7 +14,10 @@ interface CacheSlot {
   key: string;
   entry?: ForecastEntry;
   pending?: Promise<CacheResult>;
+  failure?: { error: ForecastSourceError; retryAt: number };
 }
+
+const failureCooldownMs = 30_000;
 
 export interface ForecastCacheOptions {
   ttlMs: number;
@@ -28,21 +31,22 @@ export function createForecastCache(
 ) {
   let slot: CacheSlot | undefined;
 
+  function recover(active: CacheSlot, error: ForecastSourceError): CacheResult {
+    const entry = active.entry;
+    if (entry && clock() - entry.fetchedAt < maxStaleAgeMs) return { ...entry, status: 'stale' };
+    throw error;
+  }
+
   async function refresh(active: CacheSlot, range: ForecastRange): Promise<CacheResult> {
     try {
       const intervals = await load(range);
       active.entry = { intervals, fetchedAt: clock() };
+      active.failure = undefined;
       return { ...active.entry, status: 'fresh' };
     } catch (error) {
-      const entry = active.entry;
-      if (
-        error instanceof ForecastSourceError &&
-        entry &&
-        clock() - entry.fetchedAt < maxStaleAgeMs
-      ) {
-        return { ...entry, status: 'stale' };
-      }
-      throw error;
+      if (!(error instanceof ForecastSourceError)) throw error;
+      active.failure = { error, retryAt: clock() + failureCooldownMs };
+      return recover(active, error);
     }
   }
 
@@ -53,7 +57,10 @@ export function createForecastCache(
       const active = slot;
       if (active.entry && clock() - active.entry.fetchedAt < ttlMs)
         return { ...active.entry, status: 'fresh' };
-      active.pending ??= refresh(active, range).finally(() => {
+      if (active.pending) return active.pending;
+      if (active.failure && clock() < active.failure.retryAt)
+        return recover(active, active.failure.error);
+      active.pending = refresh(active, range).finally(() => {
         active.pending = undefined;
       });
       return active.pending;

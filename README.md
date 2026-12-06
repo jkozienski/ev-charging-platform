@@ -1,1 +1,55 @@
-# ev-charging-platform
+# EV Charging Planner
+
+The planner shows the UK electricity generation forecast, finds the cleanest charging windows, and manages station reservations. The workspace uses React and Vite. Its Express API stores stations and reservations in PostgreSQL.
+
+See the [backend setup](backend/README.md) for Neon, migrations, and seed data, and the [frontend setup](frontend/README.md) for local demo and REST modes.
+
+## Testing
+
+| Suite                                     | Why it runs                                                                                                                                                                                                         |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend Node tests                        | Check forecast normalization, cache coalescing, timeouts, DST, optimizer scoring, reservation validation, and Express response contracts with controlled time and HTTP fixtures.                                    |
+| Backend PostgreSQL tests                  | Exercise migrations, idempotent seeding, reservation ownership, and competing writes against database constraints.                                                                                                  |
+| Frontend Vitest and React Testing Library | Check forecast rendering and recovery, request deadlines, and error mapping using injected HTTP fixtures and controlled time.                                                                                       |
+| Playwright workspace tests                | Cover navigation, accessibility, localization, and booking workflows with predictable REST and demo fixtures.                                                                                                       |
+| Playwright full-stack test                | Serve the production frontend and the real REST API with PostgreSQL and a fixed Carbon Intensity fixture. Book the recommended window across midnight, verify it survives reload, reject a conflict, and cancel it. |
+
+Use Node.js 24 LTS for the full suite. Install dependencies and the browser from the repository root.
+
+```sh
+npm --prefix backend ci
+npm --prefix frontend ci
+cd frontend
+npx playwright install chromium
+cd ..
+```
+
+Run the checks that need only Node and the installed browser.
+
+```sh
+npm --prefix backend run test:coverage
+npm --prefix frontend run test:coverage
+npm --prefix frontend test
+```
+
+For the remaining suites, put the direct connection URL for a disposable PostgreSQL database or dedicated Neon test branch in `backend/.env.test` as `TEST_DATABASE_URL`, or export it in your shell. The test role needs to create schemas and install the trusted `btree_gist` extension. Test runs apply migrations and seed data in uniquely named schemas and drop their own schemas at teardown. Use a test database and credentials dedicated to this purpose.
+
+```sh
+npm --prefix backend run test:coverage:db
+npm --prefix frontend run test:e2e
+```
+
+The [CI workflow](.github/workflows/ci.yml) starts a PostgreSQL service for each run, uses mock Carbon Intensity responses, runs formatting, lint, type checks, audits, tests, and builds, and uploads coverage artifacts. The older live browser smoke test is opt-in. The automated full-stack test provides repeatable station and booking coverage in CI.
+
+### Coverage scope
+
+- Backend coverage summarizes the source modules imported by the tests. The combined suite reports domain logic, the forecast client, Express routes, and PostgreSQL repositories. The separate server startup and migration/seed CLI entry points fall outside that total. The tests exercise their app, migration, and seed functions directly. Real connection failures during boot are outside the automated suite.
+- Frontend coverage measures Vitest runs. Playwright exercises the reservation form, Calendar, and REST integration separately, so a zero in the Vitest report for those screens does not represent their browser coverage.
+- The reports are available at `backend/coverage/lcov.info`, `frontend/coverage/lcov.info`, and `frontend/coverage/index.html`. The two backend coverage commands write to the same report. Run the combined suite last for the database-inclusive result.
+
+## Security and reliability
+
+- Express validates query parameters and reservation JSON, uses parameterized SQL, and sends consistent problem responses with a request ID. Logs record the method, status, duration, and request ID. Keep database credentials in server configuration. Vite settings are public.
+- Reservation writes require JSON of at most 8 KB and accept only identity encoding. Browser origins are allowlisted. Cross-site requests without an Origin header are rejected. Cancellation requires the owning unexpired session. Production adds HTTPS-only host cookies and HSTS.
+- Requests are limited per client IP and API process. The API accepts 120 requests per minute, including up to 20 reservation writes. Successful CORS preflights and readiness checks have separate handling. HTTP 429 responses provide a retry delay. Configure only the proxy IP addresses you control in `TRUST_PROXY` when deploying behind a reverse proxy.
+- Carbon Intensity reads use per-attempt timeouts, bounded retries, shared in-flight requests, and a 30-second cooldown after a failed refresh. An eligible stale forecast retains its original retrieval timestamp. PostgreSQL reservation writes retry once after a confirmed serialization failure or deadlock. An interrupted write with an unknown outcome is resolved by refreshing the schedule.

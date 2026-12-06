@@ -41,6 +41,8 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /energy-mix:
     get:
       summary: Report the available generation mix for three UK calendar days
@@ -69,6 +71,8 @@ paths:
           $ref: '#/components/responses/Problem'
         '504':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /charging-windows/optimal:
     get:
       summary: Find the cleanest consecutive charging window in the selected forecast period
@@ -122,6 +126,8 @@ paths:
           $ref: '#/components/responses/Problem'
         '504':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /charging-stations/{id}/availability:
     get:
       summary: Check availability for a booking of one to six hours
@@ -162,6 +168,8 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /reservations:
     get:
       summary: List owned reservations or the public schedule
@@ -185,6 +193,8 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
     post:
       summary: Book a station and establish an anonymous session on first success
       requestBody:
@@ -228,6 +238,8 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
   /reservations/{id}:
     patch:
       summary: Cancel an upcoming reservation owned by the browser session
@@ -268,6 +280,8 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
 components:
   securitySchemes:
     ReservationSession:
@@ -484,6 +498,7 @@ components:
           type: string
           enum:
             - BAD_REQUEST
+            - RATE_LIMITED
             - NOT_FOUND
             - INVALID_RESERVATION
             - STATION_NOT_FOUND
@@ -507,6 +522,20 @@ components:
           type: string
           format: uuid
   responses:
+    RateLimited:
+      description: This client exceeded an API request limit.
+      headers:
+        Retry-After:
+          description: Seconds until the request can be retried.
+          schema:
+            type: integer
+        RateLimit:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     Problem:
       description: Error response with a request ID for log correlation.
       content:

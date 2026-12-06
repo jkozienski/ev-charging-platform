@@ -10,6 +10,8 @@ const transientCodes = new Set([
   'ENETUNREACH',
   'EHOSTUNREACH',
   '53300', // Too many connections.
+  '40001', // Serialization failure.
+  '40P01', // Deadlock detected.
   '57014', // Query cancelled, including statement timeout.
   '57P01', // Server shutting down.
   '57P02', // Crash shutdown.

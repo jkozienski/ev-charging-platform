@@ -153,8 +153,8 @@ test('shares the calendar range and clips available intervals at the rolling 48-
   assert.equal(loads, 1);
 });
 
-test('rejects a response with no valid data within the forecast horizon and retries on a new request', async () => {
-  const now = start + halfHourMs;
+test('rejects a response with no valid data within the forecast horizon and retries after cooldown', async () => {
+  let now = start + halfHourMs;
   let loads = 0;
   const forecasts = createForecastService(
     async (request) => {
@@ -168,6 +168,9 @@ test('rejects a response with no valid data within the forecast horizon and retr
     () => now,
   );
   await assert.rejects(forecasts.getForecast(), ForecastSourceError);
+  await assert.rejects(forecasts.getForecast(), ForecastSourceError);
+  assert.equal(loads, 1);
+  now += 30_000;
   assert.equal((await forecasts.getForecast()).intervals.length, 1);
   assert.equal(loads, 2);
 });

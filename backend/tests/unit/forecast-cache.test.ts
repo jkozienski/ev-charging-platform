@@ -45,7 +45,7 @@ test('cache coalesces misses and expired requests, with normalized keys and expl
   assert.equal(loads, 3);
 });
 
-test('keeps bounded stale data and leaves failed loads eligible for retry', async () => {
+test('cools down failed refreshes without extending stale lifetime or sharing the failure across dates', async () => {
   let time = 0;
   let calls = 0;
   const outage = new ForecastSourceError('unavailable');
@@ -67,7 +67,10 @@ test('keeps bounded stale data and leaves failed loads eligible for retry', asyn
   await assert.rejects(cache.get(range), outage);
   await assert.rejects(cache.get(nextRange), outage);
   await assert.rejects(cache.get(nextRange), outage);
-  assert.equal(calls, 6);
+  assert.equal(calls, 3);
+  time = 33_000;
+  await assert.rejects(cache.get(nextRange), outage);
+  assert.equal(calls, 4);
 });
 
 test('a late response for the previous range cannot populate the current cache', async () => {

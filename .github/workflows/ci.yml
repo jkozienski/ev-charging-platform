@@ -1,0 +1,81 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_DATABASE_URL: postgresql://planner_test:local_ci_password@127.0.0.1:5432/ev_planner_test?sslmode=disable
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: planner_test
+          POSTGRES_PASSWORD: local_ci_password
+          POSTGRES_DB: ev_planner_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U planner_test -d ev_planner_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install backend
+        working-directory: backend
+        run: npm ci --no-audit
+      - name: Install frontend
+        working-directory: frontend
+        run: npm ci --no-audit
+      - name: Audit dependencies
+        run: |
+          npm --prefix backend audit --audit-level=high
+          npm --prefix frontend audit --audit-level=high
+      - name: Verify backend
+        working-directory: backend
+        run: |
+          npm run format:check
+          npm run lint
+          npm run typecheck
+          npm run test:coverage:db
+          npm run build
+      - name: Verify frontend
+        working-directory: frontend
+        run: |
+          npm run format:check
+          npm run lint
+          npm run typecheck
+          npm run test:coverage
+          npm run build
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests
+        working-directory: frontend
+        run: |
+          npm test
+          npm run test:e2e
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage
+          path: |
+            backend/coverage
+            frontend/coverage
+          if-no-files-found: warn

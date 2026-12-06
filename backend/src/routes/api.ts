@@ -4,6 +4,7 @@ import { chargingWindowsController } from '../controllers/charging-windows.ts';
 import { energyMixController } from '../controllers/energy-mix.ts';
 import { healthController } from '../controllers/health.ts';
 import { reservationControllers } from '../controllers/reservations.ts';
+import { createRateLimiter } from '../middleware/rate-limit.ts';
 import { reservationWriteGuards } from '../middleware/reservation-write.ts';
 import { rejectQueryParameters } from '../middleware/validate-query.ts';
 import type { createEnergyMixService } from '../services/energy-mix.ts';
@@ -26,13 +27,15 @@ export function createApiRouter(
   const router = Router();
   const bookings = reservationControllers(reservations, secureCookies);
   const writes = reservationWriteGuards(corsOrigins);
+  const writeLimit = createRateLimiter('reservation-writes', 20);
   router.get('/health', rejectQueryParameters, healthController(checkDatabase));
+  router.use(createRateLimiter('api', 120));
   router.get('/charging-stations', rejectQueryParameters, stationListController(listStations));
   router.get('/energy-mix', energyMixController(getEnergyMix));
   router.get('/charging-windows/optimal', chargingWindowsController(findChargingWindows));
   router.get('/charging-stations/:id/availability', bookings.availability);
   router.get('/reservations', bookings.list);
-  router.post('/reservations', rejectQueryParameters, ...writes, bookings.create);
-  router.patch('/reservations/:id', rejectQueryParameters, ...writes, bookings.cancel);
+  router.post('/reservations', writeLimit, rejectQueryParameters, ...writes, bookings.create);
+  router.patch('/reservations/:id', writeLimit, rejectQueryParameters, ...writes, bookings.cancel);
   return router;
 }

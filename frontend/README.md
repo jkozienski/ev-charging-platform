@@ -1,6 +1,6 @@
 # EV Charging Planner frontend
 
-The React and TypeScript workspace lives in `frontend/`. Run the following commands from that directory.
+The React and TypeScript workspace lives in `frontend/`. Use Node.js 24 LTS and run the following commands from that directory.
 
 ```sh
 npm ci
@@ -16,11 +16,14 @@ npm run typecheck
 npm run lint
 npm run format:check
 npm run build
+npm run test:coverage
 npx playwright install chromium
 npm test
 ```
 
 Playwright starts and stops its own Vite server. Set `PLAYWRIGHT_CHANNEL=msedge` to use an installed Microsoft Edge browser instead of Playwright's Chromium.
+
+`npm run test:unit` runs Vitest without coverage. `npm run test:coverage` writes HTML and LCOV reports to `coverage/`. Run `npm run test:e2e` with the isolated `TEST_DATABASE_URL` described in the [root README](../README.md#testing) to test the production build against the Express API and PostgreSQL.
 
 ## Workspace
 

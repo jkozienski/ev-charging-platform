@@ -1,5 +1,10 @@
 import { createDatabasePool } from './config/database.ts';
-import { ConfigurationError, readForecastConfig, readServerConfig } from './config/environment.ts';
+import {
+  ConfigurationError,
+  readForecastConfig,
+  readServerConfig,
+  readTrustedProxies,
+} from './config/environment.ts';
 import { createApp } from './app.ts';
 import { createCarbonIntensityClient } from './integrations/carbon-intensity.ts';
 import { logJson } from './middleware/logger.ts';
@@ -15,6 +20,7 @@ import { createReservationService } from './services/reservations.ts';
 function start() {
   const { port, corsOrigins, databaseUrl } = readServerConfig(process.env);
   const forecastConfig = readForecastConfig(process.env);
+  const trustedProxies = readTrustedProxies(process.env);
   const forecasts = createForecastService(
     createCarbonIntensityClient(forecastConfig),
     forecastConfig,
@@ -24,6 +30,7 @@ function start() {
 
   const app = createApp({
     corsOrigins,
+    trustedProxies,
     secureCookies: process.env.NODE_ENV === 'production',
     checkDatabase: () => checkDatabase(pool),
     listStations: createStationService(createStationRepository(pool)),

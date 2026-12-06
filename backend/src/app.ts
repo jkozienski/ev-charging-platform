@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import { HttpError } from './errors/http-error.ts';
 import { errorHandler } from './middleware/error-handler.ts';
 import { logJson, requestLogger } from './middleware/logger.ts';
@@ -10,18 +11,21 @@ import type { ApiDependencies } from './routes/api.ts';
 interface AppOptions extends ApiDependencies {
   corsOrigins: readonly string[];
   secureCookies?: boolean;
+  trustedProxies?: readonly string[];
   logger?: Logger;
 }
 
 export function createApp({
   corsOrigins,
   secureCookies = false,
+  trustedProxies = [],
   logger = logJson,
   ...dependencies
 }: AppOptions) {
   const app = express();
-  app.disable('x-powered-by');
+  if (trustedProxies.length) app.set('trust proxy', [...trustedProxies]);
   app.use(requestLogger(logger));
+  app.use(helmet({ strictTransportSecurity: secureCookies }));
   app.use(
     cors({
       origin: [...corsOrigins],

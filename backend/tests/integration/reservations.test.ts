@@ -33,7 +33,25 @@ test('rejects cross-origin writes, malformed JSON, unsupported content, and over
       'ORIGIN_FORBIDDEN',
     ],
     [
+      { 'Sec-Fetch-Site': 'cross-site', 'Content-Type': 'application/json' },
+      JSON.stringify(createBody),
+      403,
+      'ORIGIN_FORBIDDEN',
+    ],
+    [
+      { Origin: 'null', 'Content-Type': 'application/json' },
+      JSON.stringify(createBody),
+      403,
+      'ORIGIN_FORBIDDEN',
+    ],
+    [
       { Origin: origin, 'Content-Type': 'text/plain' },
+      JSON.stringify(createBody),
+      415,
+      'UNSUPPORTED_RESERVATION_MEDIA_TYPE',
+    ],
+    [
+      { Origin: origin, 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' },
       JSON.stringify(createBody),
       415,
       'UNSUPPORTED_RESERVATION_MEDIA_TYPE',
