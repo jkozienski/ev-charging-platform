@@ -327,6 +327,51 @@ test('REST planner shows the no-window response and can request an overnight rec
   expect(requests).toContain('2');
 });
 
+test('REST board keeps the duration badge inside the card with reservation details open', async ({
+  page,
+}) => {
+  const id = 'a4d76f11-2b29-4d1f-8068-b0c36f20aadc';
+  await page.setViewportSize({ width: 1905, height: 900 });
+  await page.clock.setFixedTime(now);
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) =>
+      new URL(route.request().url()).pathname === '/api/reservations'
+        ? route.fulfill({
+            json: [
+              {
+                id,
+                stationId: 'EV-001',
+                start: '2026-12-05T22:30:00Z',
+                end: '2026-12-06T01:30:00Z',
+                duration: 3,
+                clean: null,
+                owner: 'self',
+                cancelled: false,
+              },
+            ],
+          })
+        : commonResponse(route),
+  );
+  await page.goto(restUrl('/my-reservations'));
+  await page.getByRole('button', { name: 'Board', exact: true }).click();
+  const card = page.getByRole('button', { name: new RegExp(id) });
+  await card.click();
+  await expect(page.getByRole('complementary', { name: 'Reservation details' })).toContainText(id);
+  await expect(card.getByTitle(id, { exact: true })).toHaveText(id);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+  const badge = card.getByText('3h', { exact: true });
+  for (const width of [1905, 1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const [cardRight, badgeRight] = await Promise.all([
+      card.evaluate((element) => element.getBoundingClientRect().right),
+      badge.evaluate((element) => element.getBoundingClientRect().right),
+    ]);
+    expect(badgeRight, `duration badge at ${width}px`).toBeLessThan(cardRight);
+  }
+});
+
 test('REST booking handles validation and conflict, persists on reload and updates the calendar when cancelled', async ({
   page,
 }) => {

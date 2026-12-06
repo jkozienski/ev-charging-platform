@@ -12,6 +12,7 @@
   gap: var(--space-4);
   min-inline-size: 0;
   padding: var(--space-6);
+  container: reservations / inline-size;
 }
 
 .reservations-content .search-control {
@@ -41,12 +42,17 @@
 }
 
 .reservation-group summary {
+  flex-wrap: wrap;
   justify-content: space-between;
   min-block-size: var(--control-height);
   padding: var(--space-2) var(--space-3);
   font: var(--font-label);
   list-style: none;
   cursor: pointer;
+}
+
+.reservation-group summary > span:first-child {
+  flex-wrap: wrap;
 }
 
 .reservation-group summary::-webkit-details-marker {
@@ -98,6 +104,14 @@
 .reservation-id {
   flex: none;
   color: var(--color-primary);
+}
+
+.reservation-row__main > .reservation-id {
+  display: block;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .reservation-id {
@@ -202,6 +216,21 @@
   font: var(--font-label);
 }
 
+.reservation-card__footer .reservation-id {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.reservation-card__footer .reservation-id > svg {
+  flex: none;
+}
+
+.reservation-card__id-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .reservation-details {
   flex: none;
   gap: var(--space-4);
@@ -248,13 +277,13 @@
   border-color: var(--color-error);
 }
 
-@media (max-width: 79.99rem) {
+@media (width < 100rem) {
   .reservation-board {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 70rem) {
+@media (width < 87.5rem) {
   .reservation-row__main {
     gap: var(--space-1);
   }
@@ -264,7 +293,7 @@
   }
 }
 
-@media (max-width: 56rem) {
+@media (width < 70rem) {
   .reservations-layout {
     flex-direction: column;
   }
@@ -276,7 +305,7 @@
   }
 }
 
-@media (max-width: 39.99rem) {
+@media (width < 50rem) {
   .reservations-layout {
     margin: calc(-1 * var(--space-4));
   }
@@ -288,7 +317,9 @@
   .reservation-board {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
+@container reservations (width < 40rem) {
   .reservation-row {
     align-items: flex-start;
   }
@@ -327,7 +358,6 @@
   .reservation-row__main > .reservation-id {
     grid-row: 1;
     grid-column: 2;
-    white-space: nowrap;
   }
 
   .reservation-row__main > svg {

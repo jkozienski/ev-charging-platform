@@ -20,7 +20,7 @@ export function AppLayout() {
   );
 }
 
-const compactScreen = '(max-width: 47.99rem)';
+const compactScreen = '(width < 60rem)';
 
 function WorkspaceLayout() {
   const { t } = usePreferences();

@@ -456,7 +456,7 @@
   max-inline-size: 36rem;
 }
 
-@media (max-width: 39.99rem) {
+@media (width < 50rem) {
   .page-header {
     flex-wrap: wrap;
   }

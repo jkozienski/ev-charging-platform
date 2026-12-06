@@ -106,6 +106,7 @@
 
 .dialog__footer {
   justify-content: flex-end;
+  flex-wrap: wrap;
   padding: var(--space-4) var(--space-6);
   border-block-start: var(--border);
 }

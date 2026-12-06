@@ -99,7 +99,7 @@
   color: var(--color-error);
 }
 
-@media (max-width: 27rem) {
+@media (width < 33.75rem) {
   .booking-form__times {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -117,7 +117,7 @@
   font: var(--font-label);
 }
 
-@media (max-width: 75rem) {
+@media (width < 93.75rem) {
   .overview-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -131,7 +131,7 @@
   }
 }
 
-@media (max-width: 32rem) {
+@media (width < 40rem) {
   .overview-summary > div {
     padding: var(--space-2);
   }

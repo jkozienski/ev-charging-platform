@@ -1,5 +1,6 @@
 :root {
   color-scheme: light;
+  font-size: 125%;
   --color-surface: #fff;
   --color-surface-subtle: #f4f5f7;
   --color-surface-hover: #ebecf0;

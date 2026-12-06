@@ -73,7 +73,9 @@ export function ReservationList({ groups, selectedId, onSelect }: ViewProps) {
                       aria-pressed={reservation.id === selectedId}
                     >
                       <Zap size={16} aria-hidden="true" />
-                      <span className="reservation-id">{reservation.id}</span>
+                      <span className="reservation-id" title={reservation.id}>
+                        {reservation.id}
+                      </span>
                       <span className="reservation-name">
                         {station.name} — {station.location}
                       </span>
@@ -133,7 +135,10 @@ export function ReservationBoard({ groups, selectedId, onSelect }: ViewProps) {
               </span>
               <span className="reservation-card__footer">
                 <span className="reservation-id">
-                  <Zap size={14} aria-hidden="true" /> {reservation.id}
+                  <Zap size={14} aria-hidden="true" />
+                  <span className="reservation-card__id-text" title={reservation.id}>
+                    {reservation.id}
+                  </span>
                 </span>
                 <StatusBadge>{t('{hours}h', { hours: reservation.duration })}</StatusBadge>
               </span>

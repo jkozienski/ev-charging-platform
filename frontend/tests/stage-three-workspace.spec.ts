@@ -75,3 +75,38 @@ test('compact workspace keeps navigation, theme and language reachable without p
   await expect(page.getByRole('region', { name: 'Oś czasu okien ładowania' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
+
+test('the larger workspace fits reservation rows and booking controls on narrow screens', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/my-reservations');
+  await page.getByRole('button', { name: 'Switch to Polish' }).click();
+  await expect(page.getByRole('heading', { name: 'Moje rezerwacje' })).toBeVisible();
+  await expect(page.locator('.reservation-group').first()).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expect(page.locator('body')).toHaveCSS('font-size', '17.5px');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  const [brandEnd, actionsStart] = await Promise.all([
+    page
+      .locator('.global-header__brand')
+      .evaluate((element) => element.getBoundingClientRect().right),
+    page
+      .locator('.global-header__actions')
+      .evaluate((element) => element.getBoundingClientRect().left),
+  ]);
+  expect(brandEnd).toBeLessThan(actionsStart);
+
+  await page.getByRole('button', { name: 'Przełącz na język angielski' }).click();
+  await page.getByRole('banner').getByRole('button', { name: 'Create reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create reservation' });
+  await expect(dialog).toBeVisible();
+  const actionsFit = await dialog.evaluate((element) => {
+    const bounds = element.getBoundingClientRect();
+    return Array.from(element.querySelectorAll('.dialog__footer button')).every((button) => {
+      const { left, right } = button.getBoundingClientRect();
+      return left >= bounds.left && right <= bounds.right;
+    });
+  });
+  expect(actionsFit).toBe(true);
+});
