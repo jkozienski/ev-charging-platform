@@ -268,12 +268,18 @@ test('REST aborts a pending forecast at its deadline, then refreshes on retry an
   await expect(page.getByRole('banner').locator('.energy-api')).toContainText('Online');
 });
 
-test('REST planner shows the no-window response and can request an overnight recommendation for a shorter duration', async ({
+test('REST planner reloads a shorter duration and opens the selected timeline window for booking', async ({
   page,
 }) => {
   await page.clock.setFixedTime(now);
   const start = '2026-12-05T23:30:00Z';
   const end = '2026-12-06T01:30:00Z';
+  const alternative = {
+    start: '2026-12-06T09:00:00Z',
+    end: '2026-12-06T11:00:00Z',
+    duration: 2,
+    clean: 60,
+  };
   const requests: string[] = [];
 
   await page.route(
@@ -298,14 +304,15 @@ test('REST planner shows the no-window response and can request an overnight rec
             rangeCoverage: {
               startDate: '2026-12-05',
               endDate: '2026-12-07',
-              reportedIntervals: 4,
+              reportedIntervals: 8,
               expectedIntervals: 96,
               complete: false,
-              percent: 400 / 96,
-              availableRange: { start, end },
-              hasGaps: false,
+              percent: 800 / 96,
+              availableRange: { start, end: alternative.end },
+              hasGaps: true,
             },
           },
+          alternative,
         ],
       });
     },
@@ -322,9 +329,32 @@ test('REST planner shows the no-window response and can request an overnight rec
   await expect(recommendation).toContainText('06 Dec 2026, 01:30');
   await expect(recommendation).toContainText('72.5%');
   await expect(recommendation).toContainText('Stale forecast');
-  await expect(page.getByText('Selected period has 4 of 96 forecast intervals.')).toBeVisible();
+  await expect(page.getByText('Selected period has 8 of 96 forecast intervals.')).toBeVisible();
   expect(requests).toContain('3');
   expect(requests).toContain('2');
+
+  const timeline = page.getByRole('region', { name: 'Charging window timeline' });
+  const dialog = page.getByRole('dialog', { name: 'Create reservation' });
+  await timeline
+    .getByRole('button', { name: 'Reserve window: 05 Dec, 23:30 – 06 Dec, 01:30' })
+    .click();
+  await expect(dialog.getByLabel('Reservation date')).toHaveValue('2026-12-05');
+  await expect(dialog.getByLabel('Start time', { exact: true })).toHaveValue('23:30');
+  await expect(dialog.getByText('06 Dec 2026, 01:30', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('button', { name: '4h', exact: true }).click();
+  await timeline
+    .getByRole('button', { name: 'Reserve window: 06 Dec, 09:00 – 11:00' })
+    .press('Enter');
+  await expect(dialog.getByLabel('Reservation date')).toHaveValue('2026-12-06');
+  await expect(dialog.getByLabel('Start time', { exact: true })).toHaveValue('09:00');
+  await expect(dialog.getByRole('button', { name: '2h', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(dialog.getByText('06 Dec 2026, 11:00', { exact: true })).toBeVisible();
 });
 
 test('REST board keeps the duration badge inside the card with reservation details open', async ({

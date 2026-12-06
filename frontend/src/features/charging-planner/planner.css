@@ -61,6 +61,14 @@
   white-space: normal;
 }
 
+.planner-timeline .timeline-bar--best {
+  border: 0;
+}
+
+.planner-timeline .timeline-bar:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
 .planner-result dl {
   column-gap: var(--space-6);
   margin: 0;

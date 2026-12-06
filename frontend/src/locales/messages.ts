@@ -129,6 +129,7 @@ export const polish = {
   End: 'Koniec',
   'Average clean energy': 'Średni udział czystej energii',
   'Reserve charger': 'Zarezerwuj ładowarkę',
+  'Reserve window: {period}': 'Zarezerwuj okno: {period}',
   'No complete forecast is available for this duration.':
     'Brak pełnej prognozy dla wybranego czasu ładowania.',
   'Charging window timeline': 'Oś czasu okien ładowania',

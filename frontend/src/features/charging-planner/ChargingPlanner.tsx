@@ -46,7 +46,7 @@ export function ChargingPlanner() {
   const forecastHours = (dayStart(shiftDay(today, 3)) - dayStart(shiftDay(today, 1))) / hourMs;
 
   function reserve(window: ChargingWindow) {
-    openBooking({ start: window.start, duration: request.duration });
+    openBooking({ start: window.start, duration: window.duration ?? request.duration });
   }
 
   return (
@@ -160,45 +160,52 @@ export function ChargingPlanner() {
                 <span className="numeric">{t('Status')}</span>
               </div>
             </TimelineHeader>
-            {(alternatives ? windows : [recommended])?.map((window, index) => (
-              <div className="timeline-row" key={window.start}>
-                <div className="timeline-cell">
-                  <div className="planner-timeline__fields">
-                    <span className="planner-timeline__label">
-                      <i
-                        className={index === 0 ? 'window-dot window-dot--best' : 'window-dot'}
-                        aria-hidden="true"
-                      />
-                      {index === 0
-                        ? t('Recommended window')
-                        : t('Alternative window {number}', {
-                            number: String(index).padStart(2, '0'),
-                          })}
-                    </span>
-                    <span className="metadata">{formatPeriod(window.start, window.end)}</span>
-                    <span className={`numeric ${index === 0 ? 'clean-value' : ''}`.trim()}>
-                      {formatPercent(window.clean)}
-                    </span>
-                    <span className="numeric">
-                      <StatusBadge tone={index === 0 ? 'success' : 'info'}>
-                        {t(index === 0 ? 'OPT' : 'ALT')}
-                      </StatusBadge>
-                    </span>
+            {(alternatives ? windows : [recommended])?.map((window, index) => {
+              const period = formatPeriod(window.start, window.end);
+              const reserveLabel = t('Reserve window: {period}', { period });
+              return (
+                <div className="timeline-row" key={window.start}>
+                  <div className="timeline-cell">
+                    <div className="planner-timeline__fields">
+                      <span className="planner-timeline__label">
+                        <i
+                          className={index === 0 ? 'window-dot window-dot--best' : 'window-dot'}
+                          aria-hidden="true"
+                        />
+                        {index === 0
+                          ? t('Recommended window')
+                          : t('Alternative window {number}', {
+                              number: String(index).padStart(2, '0'),
+                            })}
+                      </span>
+                      <span className="metadata">{period}</span>
+                      <span className={`numeric ${index === 0 ? 'clean-value' : ''}`.trim()}>
+                        {formatPercent(window.clean)}
+                      </span>
+                      <span className="numeric">
+                        <StatusBadge tone={index === 0 ? 'success' : 'info'}>
+                          {t(index === 0 ? 'OPT' : 'ALT')}
+                        </StatusBadge>
+                      </span>
+                    </div>
                   </div>
+                  <TimelineTrack scale={scale}>
+                    <button
+                      type="button"
+                      className={`timeline-bar ${index === 0 ? 'timeline-bar--best' : 'timeline-bar--alternate'}`}
+                      style={timelineSpan(scale, window)}
+                      title={reserveLabel}
+                      aria-label={reserveLabel}
+                      aria-haspopup="dialog"
+                      onClick={() => reserve(window)}
+                    >
+                      {formatTime(window.start).replace(/:00$/, '')}–<wbr />
+                      {formatTime(window.end).replace(/:00$/, '')}
+                    </button>
+                  </TimelineTrack>
                 </div>
-                <TimelineTrack scale={scale}>
-                  <span
-                    className={`timeline-bar ${index === 0 ? 'timeline-bar--best' : 'timeline-bar--alternate'}`}
-                    style={timelineSpan(scale, window)}
-                    title={formatPeriod(window.start, window.end)}
-                    aria-hidden="true"
-                  >
-                    {formatTime(window.start).replace(/:00$/, '')}–<wbr />
-                    {formatTime(window.end).replace(/:00$/, '')}
-                  </span>
-                </TimelineTrack>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
