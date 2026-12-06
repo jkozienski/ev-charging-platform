@@ -8,12 +8,14 @@ See the [backend setup](backend/README.md) for Neon, migrations, and seed data, 
 
 Use two Vercel projects connected to this repository. For local verification, use Node.js 24.
 
-| Project | Root Directory | Framework Preset | Production settings                                                                                                                                        |
-| ------- | -------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| API     | `backend`      | Express          | Set `DATABASE_URL` to the pooled Neon URL and `CORS_ORIGINS` to `https://ev-charging-platform-omega.vercel.app`. Use the default Output Directory setting. |
-| Web     | `frontend`     | Vite             | Set `VITE_API_BASE_URL` to `/api` or leave it unset. Vite builds into `dist`.                                                                              |
+| Project | Root Directory | Framework Preset | Production settings                                                                                              |
+| ------- | -------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| API     | `backend`      | Express          | Set `DATABASE_URL` to the pooled Neon URL and `CORS_ORIGINS` to `https://ev-charging-platform-omega.vercel.app`. |
+| Web     | `frontend`     | Vite             | Set `VITE_API_BASE_URL` to `/api` or leave it unset. Vite builds into `dist`.                                    |
 
 Use the exact frontend origin in `CORS_ORIGINS` without a trailing slash. The [frontend rewrite](frontend/vercel.json) forwards `/api/*` to the API project under the frontend origin, so the browser can persist the anonymous reservation cookie. It also serves `index.html` on direct workspace links such as `/overview`. If your Vercel domains change, update the API rewrite destination and the allowed frontend origin.
+
+The [backend Vercel config](backend/vercel.json) runs the TypeScript build and packages the compiled Express entrypoint from `dist/app.js`.
 
 Apply migrations and seed the stations against your intended Neon database using the [backend instructions](backend/README.md#set-up-neon-and-run-the-api). `DATABASE_URL_DIRECT` is used by those local database commands. The running API uses `DATABASE_URL`.
 
