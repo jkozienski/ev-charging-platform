@@ -5,12 +5,12 @@ type RequestState<T> =
 
 export function useRequest<T>(
   load: ((signal: AbortSignal) => Promise<T>) | undefined,
-  revision = 0,
+  revision: number | string = 0,
   successTime?: (data: T) => number,
 ) {
   const [result, setResult] = useState<{
     load: typeof load;
-    revision: number;
+    revision: typeof revision;
     state: RequestState<T>;
     lastSuccessAt?: number;
   }>();

@@ -24,7 +24,7 @@ const statuses: readonly ReservationStatus[] = [
 ];
 export function MyReservations() {
   const { t } = usePreferences();
-  const { now, schedule, error, retry, cancelBooking } = useReservations();
+  const { now, schedule, error, refreshing, retry, cancelBooking } = useReservations();
   const views = [
     {
       value: 'list',
@@ -221,6 +221,8 @@ export function MyReservations() {
           {...selected}
           onClose={() => selectReservation('')}
           onCancel={cancelBooking}
+          onRefresh={retry}
+          canCancel={!error && !refreshing}
         />
       )}
     </div>

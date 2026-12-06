@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { usePreferences } from '../../app/Preferences';
 import { paths } from '../../app/routes';
@@ -34,6 +35,7 @@ function ForecastChart({
   recommended?: ChargingWindow;
 }) {
   const { t, format } = usePreferences();
+  const missingDescriptionId = useId();
   const endDay = shiftDay(firstDay, 3);
   const start = dayStart(firstDay);
   const end = dayStart(endDay);
@@ -98,10 +100,8 @@ function ForecastChart({
             viewBox="0 0 860 220"
             role="img"
             aria-label={t('Half-hourly clean energy forecast chart')}
+            aria-describedby={missing > 0 ? missingDescriptionId : undefined}
           >
-            {missing > 0 && (
-              <desc>{t('Missing forecast intervals: {count}', { count: missing })}</desc>
-            )}
             {[0, 25, 50, 75, 100].map((value) => (
               <g key={value}>
                 <line
@@ -189,7 +189,9 @@ function ForecastChart({
         <p className="metadata">{t('No forecast data')}</p>
       )}
       {missing > 0 && (
-        <p className="metadata">{t('Missing forecast intervals: {count}', { count: missing })}</p>
+        <p className="metadata" id={missingDescriptionId}>
+          {t('Missing forecast intervals: {count}', { count: missing })}
+        </p>
       )}
     </section>
   );

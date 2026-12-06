@@ -22,6 +22,7 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
     defaults: BookingDefaults;
   }>();
   const schedule = demoMode ? (updated ?? initial.data) : (initial.data ?? updated);
+  const refreshing = !demoMode && !initial.data && !initial.error;
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -93,6 +94,7 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
       value={{
         now,
         schedule,
+        refreshing,
         error: initial.error,
         retry,
         openBooking: (defaults = {}) =>
@@ -107,6 +109,7 @@ export function ReservationProvider({ children }: { children: ReactNode }) {
           open={booking.open}
           now={now}
           schedule={schedule}
+          refreshing={refreshing}
           defaults={booking.defaults}
           error={initial.error}
           retry={retry}

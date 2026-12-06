@@ -19,7 +19,7 @@ import {
 } from '../../lib/time';
 import type { Duration } from '../../lib/time';
 import type { Message } from '../../locales/messages';
-import { errorMessage } from '../../services/errorMessage';
+import { errorMessage, reservationOutcomeUnknown } from '../../services/errorMessage';
 import { demoMode, workspaceServices } from '../../services/workspace';
 import type { BookingDefaults, BookingRequest, Schedule } from './models';
 import './booking.css';
@@ -28,6 +28,7 @@ export function CreateReservationDialog({
   open,
   now,
   schedule,
+  refreshing,
   defaults,
   error,
   retry,
@@ -37,6 +38,7 @@ export function CreateReservationDialog({
   open: boolean;
   now: number;
   schedule: Schedule | undefined;
+  refreshing: boolean;
   defaults: BookingDefaults;
   error?: Error;
   retry: () => void;
@@ -57,7 +59,7 @@ export function CreateReservationDialog({
   );
   const [stationId, setStationId] = useState(defaults.stationId ?? '');
   const [duration, setDuration] = useState<Duration>(defaults.duration ?? 3);
-  const [submitError, setSubmitError] = useState<Message>();
+  const [submitError, setSubmitError] = useState<{ message: Message; refreshSchedule: boolean }>();
   const [revision, setRevision] = useState(0);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
@@ -66,6 +68,7 @@ export function CreateReservationDialog({
   const zoneNote = useId();
   const start = localStart(fields.date, fields.time, defaults.start);
   const end = start && endOfBooking(start, duration);
+  const scheduleReady = Boolean(schedule && !error && !refreshing);
   const timingError =
     !fields.date || !fields.time
       ? 'Enter a reservation date and start time.'
@@ -77,15 +80,15 @@ export function CreateReservationDialog({
 
   const checkBooking = useCallback(
     (signal: AbortSignal) =>
-      open && schedule && stationId && start && !timingError
+      open && scheduleReady && stationId && start && !timingError
         ? workspaceServices.reservations.checkBooking({ stationId, start, duration }, signal)
         : Promise.resolve(null),
-    [open, schedule, stationId, start, timingError, duration],
+    [open, scheduleReady, stationId, start, timingError, duration],
   );
   const estimate = useRequest(checkBooking, revision);
   const availability = estimate.data?.availability;
   const validation =
-    submitError ||
+    submitError?.message ||
     timingError ||
     (estimate.error ? errorMessage(estimate.error, 'Could not verify station availability.') : '');
   const availabilityText =
@@ -97,7 +100,7 @@ export function CreateReservationDialog({
         ? 'This station is already reserved during part of the selected period.'
         : availability === 'unavailable'
           ? 'This station is under maintenance during the selected period.'
-          : !schedule
+          : !scheduleReady
             ? error
               ? 'Station availability could not be verified.'
               : 'Loading…'
@@ -111,6 +114,7 @@ export function CreateReservationDialog({
     event.preventDefault();
     if (
       submitting.current ||
+      !scheduleReady ||
       !start ||
       !stationId ||
       timingError ||
@@ -124,7 +128,10 @@ export function CreateReservationDialog({
     try {
       await onCreate({ stationId, start, duration });
     } catch (error) {
-      setSubmitError(errorMessage(error, 'Could not create the reservation.', true));
+      setSubmitError({
+        message: errorMessage(error, 'Could not create the reservation.', true),
+        refreshSchedule: reservationOutcomeUnknown(error),
+      });
     } finally {
       submitting.current = false;
       setPending(false);
@@ -133,7 +140,11 @@ export function CreateReservationDialog({
 
   function updateTime(field: 'date' | 'time', value: string) {
     setFields((current) => ({ ...current, [field]: value }));
-    setSubmitError(undefined);
+    clearValidationError();
+  }
+
+  function clearValidationError() {
+    setSubmitError((current) => (current?.refreshSchedule ? current : undefined));
   }
 
   return (
@@ -152,7 +163,9 @@ export function CreateReservationDialog({
             variant="primary"
             form={formId}
             type="submit"
-            disabled={pending || Boolean(submitError) || availability !== 'available'}
+            disabled={
+              pending || !scheduleReady || Boolean(submitError) || availability !== 'available'
+            }
           >
             {t(pending ? 'Creating…' : 'Create reservation')}
           </Button>
@@ -165,8 +178,14 @@ export function CreateReservationDialog({
         noValidate
         onSubmit={(event) => void submit(event)}
       >
-        {!schedule && error && (
-          <DataError error={error} fallback="Could not load the charging schedule." retry={retry} />
+        {open && error && (
+          <DataError
+            error={error}
+            fallback={
+              schedule ? 'Could not refresh the schedule.' : 'Could not load the charging schedule.'
+            }
+            retry={retry}
+          />
         )}
         {schedule?.stations.length === 0 && (
           <p className="metadata">{t('No stations are available in the schedule.')}</p>
@@ -181,7 +200,7 @@ export function CreateReservationDialog({
             placeholder={t('Select a charging station')}
             onChange={(station) => {
               setStationId(station);
-              setSubmitError(undefined);
+              clearValidationError();
             }}
           />
         </div>
@@ -226,7 +245,7 @@ export function CreateReservationDialog({
             className="segments--duration"
             onChange={(value) => {
               setDuration(value);
-              setSubmitError(undefined);
+              clearValidationError();
             }}
           />
         </div>
@@ -270,15 +289,11 @@ export function CreateReservationDialog({
           <Button
             onClick={() => {
               setSubmitError(undefined);
-              if (
-                submitError ===
-                'Could not confirm the reservation change. Refresh the schedule before trying again.'
-              )
-                retry();
+              if (submitError?.refreshSchedule) retry();
               setRevision((value) => value + 1);
             }}
           >
-            {t('Try again')}
+            {t(submitError?.refreshSchedule ? 'Refresh schedule' : 'Try again')}
           </Button>
         )}
       </form>

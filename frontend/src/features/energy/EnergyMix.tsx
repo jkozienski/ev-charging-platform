@@ -194,7 +194,7 @@ function MixTable({
 }) {
   const {
     t,
-    format: { formatPercent, formatPeriod },
+    format: { formatPercent },
   } = usePreferences();
   return (
     <section aria-labelledby="source-breakdown">
@@ -261,35 +261,43 @@ function MixTable({
           </tbody>
         </table>
       </div>
-      {report.days.some(
-        ({ reportedIntervals, expectedIntervals }) => reportedIntervals !== expectedIntervals,
-      ) && (
-        <p className="metadata forecast-coverage">
-          {t('Averages use available half-hour intervals.')}{' '}
-          {report.days.map((day, index) => {
-            if (day.reportedIntervals === day.expectedIntervals) return null;
-            const range = day.coverage?.availableRange;
-            return (
-              <span key={day.day}>
-                {t('{day} has {reported} of {expected} intervals.', {
-                  day:
-                    days.find(({ entry }) => entry.day === day.day)?.label ??
-                    t(dayLabels[index] ?? 'Day'),
-                  reported: day.reportedIntervals,
-                  expected: day.expectedIntervals,
-                })}{' '}
-                {range &&
-                  day.coverage &&
-                  t('{coverage} coverage, available range {range}.', {
-                    coverage: formatPercent(day.coverage.percent),
-                    range: formatPeriod(range.start, range.end),
-                  })}{' '}
-              </span>
-            );
-          })}
-        </p>
-      )}
     </section>
+  );
+}
+
+function CoverageSummary({ days }: { days: VisibleDay[] }) {
+  const {
+    t,
+    format: { formatPercent, formatPeriod },
+  } = usePreferences();
+  const partial = days.filter(({ entry }) => entry.reportedIntervals < entry.expectedIntervals);
+  if (!partial.length) return null;
+
+  return (
+    <p className="metadata forecast-coverage">
+      {t('Averages use available half-hour intervals.')}{' '}
+      {partial.map(({ entry: day, label }) => {
+        const range = day.coverage?.availableRange;
+        const percent =
+          day.coverage?.percent ?? (100 * day.reportedIntervals) / day.expectedIntervals;
+        return (
+          <span key={day.day}>
+            {t('{day} has {reported} of {expected} intervals.', {
+              day: label,
+              reported: day.reportedIntervals,
+              expected: day.expectedIntervals,
+            })}{' '}
+            {range
+              ? t('{coverage} coverage, available range {range}.', {
+                  coverage: formatPercent(percent),
+                  range: formatPeriod(range.start, range.end),
+                })
+              : t('{coverage} coverage.', { coverage: formatPercent(percent) })}{' '}
+            {day.coverage?.hasGaps && t('The available range contains gaps.')}{' '}
+          </span>
+        );
+      })}
+    </p>
   );
 }
 
@@ -382,6 +390,7 @@ export function EnergyMix() {
       {report && !visibleDays.some(({ entry }) => entry.mix !== null) && (
         <p className="panel data-state">{t('No forecast data for the selected days.')}</p>
       )}
+      {report && <CoverageSummary days={visibleDays} />}
       {!report &&
         (error ? (
           <DataError error={error} fallback="Could not load the energy forecast." retry={retry} />

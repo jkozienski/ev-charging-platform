@@ -7,19 +7,38 @@ function isMessage(message: string): message is Message {
   return Object.hasOwn(polish, message);
 }
 
+export function reservationOutcomeUnknown(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.kind === 'payload' ||
+      error.kind === 'network' ||
+      error.kind === 'timeout' ||
+      (error.status ?? 0) >= 500)
+  );
+}
+
 export function errorMessage(error: unknown, fallback: Message, mutation = false): Message {
   if (error instanceof ReservationError && isMessage(error.message)) return error.message;
   if (!(error instanceof ApiError)) return fallback;
   if (error.kind === 'configuration') return 'The API URL is missing or invalid.';
-  if (
-    mutation &&
-    (error.kind === 'payload' || error.kind === 'network' || (error.status ?? 0) >= 500)
-  ) {
+  if (mutation && reservationOutcomeUnknown(error)) {
     return 'Could not confirm the reservation change. Refresh the schedule before trying again.';
   }
   if (error.kind === 'payload') return 'The service returned invalid data.';
   if (error.kind === 'network')
     return 'Could not connect to the service. Check your connection and try again.';
+  if (error.kind === 'timeout') return 'The request timed out. Try again.';
+  switch (error.code) {
+    case 'FORECAST_UNAVAILABLE':
+    case 'FORECAST_BAD_GATEWAY':
+      return 'The energy forecast is temporarily unavailable.';
+    case 'FORECAST_TIMEOUT':
+      return 'The forecast provider did not respond in time.';
+    case 'ORIGIN_FORBIDDEN':
+      return 'The API does not allow reservation changes from this site.';
+    case 'STATION_UNAVAILABLE':
+      return 'This station is under maintenance during the selected period.';
+  }
   switch (error.status) {
     case 403:
       return fallback === 'Could not cancel the reservation.'

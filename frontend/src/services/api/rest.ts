@@ -29,7 +29,12 @@ export function createRestServices(baseUrl: string, fetcher?: typeof fetch): Wor
         })
           .then(readWindows)
           .catch((error: unknown) => {
-            if (error instanceof ApiError && error.status === 422) return [];
+            if (
+              error instanceof ApiError &&
+              error.status === 422 &&
+              (!error.code || error.code === 'NO_CHARGING_WINDOW')
+            )
+              return [];
             throw error;
           });
         const start = dayStart(range.startDay);

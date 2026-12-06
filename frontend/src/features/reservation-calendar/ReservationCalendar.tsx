@@ -62,7 +62,7 @@ function Shade({
 export function ReservationCalendar() {
   const { t, format } = usePreferences();
   const { formatDay, formatPeriod } = format;
-  const { schedule, now, error, retry, openBooking } = useReservations();
+  const { schedule, now, error, refreshing, retry, openBooking } = useReservations();
   const today = localFields(now).date;
   const [search, setSearch] = useSearchParams();
   const [date, setDate] = useState<string>();
@@ -87,6 +87,7 @@ export function ReservationCalendar() {
   const quickBooking =
     schedule &&
     !error &&
+    !refreshing &&
     showRecommended &&
     view === 'day' &&
     recommended &&
@@ -242,7 +243,11 @@ export function ReservationCalendar() {
                   </div>
                   <AvailabilityBadge
                     compact
-                    value={error ? undefined : availabilityNow(station, schedule.reservations, now)}
+                    value={
+                      error || refreshing
+                        ? undefined
+                        : availabilityNow(station, schedule.reservations, now)
+                    }
                   />
                 </div>
                 <TimelineTrack scale={scale}>

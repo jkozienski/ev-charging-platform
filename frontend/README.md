@@ -30,13 +30,19 @@ Forecast periods and reservations use UK time (`Europe/London`). The header disp
 
 ## Data modes
 
-The app starts in **Demo data** mode without an environment file or a backend. The forecast is synthetic and today deliberately has one missing half-hour interval. Demo bookings use an in-memory schedule that resets on a full reload.
+The development server starts in **Demo data** mode without an environment file or a backend. The forecast is synthetic and today deliberately has one missing half-hour interval. Demo bookings use an in-memory schedule that resets on a full reload.
 
 The backend serves the energy mix, charging recommendations, charging stations, and persistent reservations. Follow the [backend setup](../backend/README.md) to start it with PostgreSQL. Copy `.env.example` to `.env.local`, set `VITE_DATA_MODE=rest`, configure `VITE_API_BASE_URL`, and restart Vite. Use an HTTP(S) URL or a path served by a same-origin proxy. For local REST reservations, use the same hostname for both apps, such as frontend `http://localhost:5173` and backend `http://localhost:3000`. Add the frontend origin to `CORS_ORIGINS` for the backend. All Vite environment variables are public browser configuration.
 
+Production builds always use REST. Set `VITE_API_BASE_URL` when running `npm run build` if the deployed API uses a different origin or prefix. The default is `/api` on the frontend origin. With separate origins, serve both apps on the same site so the anonymous reservation cookie can be sent.
+
 The Charging Stations page can show the live station list while the reservation schedule is unavailable. Availability is marked **Not verified** and the reserve action is disabled until a schedule loads. The first successful booking sets an anonymous owner cookie, which allows the same browser to see and cancel its bookings after a reload.
 
-The Energy API indicator shows stale forecast data explicitly and uses the server's last successful forecast retrieval time. It retains that time if a later request fails. Partial days show available and expected interval counts, coverage percentage, and the range of available data. Forecast errors stay visible in REST mode.
+Forecast reads refresh every half hour in REST mode. The Energy API indicator marks stale data and shows the server's last successful retrieval time, including after a later request fails. Partial days show available and expected interval counts, coverage percentage, and the range of available data. The overview chart leaves gaps for missing intervals and plots reported zeros.
+
+REST requests have a 25-second deadline. If a write cannot be confirmed, refresh the schedule before trying again. The app preserves confirmed changes while the schedule reloads and shows an error if that refresh fails. Ownership depends on the browser receiving and retaining its session cookie after the first booking.
+
+To check the workflow against a running backend, start at `/energy-mix` and look for the interval counts on an incomplete day. Open `/charging-planner`, choose a duration, and reserve a station from the recommendation. Check the booking in `/my-reservations` and `/reservation-calendar`, reload, then cancel it. The booking should remain in your list as cancelled and disappear from the station's calendar.
 
 ### REST contract
 

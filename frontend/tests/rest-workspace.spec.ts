@@ -179,6 +179,95 @@ test('REST overview shows a loading state then handles an empty forecast and sch
   ).toHaveCount(0);
 });
 
+test('REST overview counts missing slots while plotting a measured zero', async ({ page }) => {
+  await page.clock.setFixedTime(now);
+  const report = getMockMix('2026-12-04');
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      if (new URL(route.request().url()).pathname !== '/api/energy-mix')
+        return commonResponse(route);
+      return route.fulfill({
+        json: { ...report, intervals: [{ start: '2026-12-04T00:00:00Z', clean: 0 }] },
+      });
+    },
+  );
+  await page.goto(restUrl('/overview'));
+  const chart = page.getByRole('img', { name: 'Half-hourly clean energy forecast chart' });
+  await expect(chart).toBeVisible();
+  await expect(chart).toHaveAccessibleDescription('Missing forecast intervals: 143');
+  await expect(chart.locator('circle')).toHaveCount(1);
+  await expect(chart.locator('polyline')).toHaveCount(0);
+});
+
+test('REST shows different forecast and connection errors without using demo data', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(now);
+  let state: 'connection' | 'provider' | 'upstream-timeout' = 'connection';
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      if (new URL(route.request().url()).pathname !== '/api/energy-mix')
+        return commonResponse(route);
+      if (state === 'connection') return route.abort('connectionrefused');
+      return route.fulfill({
+        status: state === 'provider' ? 503 : 504,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          code: state === 'provider' ? 'FORECAST_UNAVAILABLE' : 'FORECAST_TIMEOUT',
+          detail: 'internal upstream failure',
+        }),
+      });
+    },
+  );
+  await page.goto(restUrl('/energy-mix'));
+  await expect(page.getByRole('alert')).toHaveText(
+    'Could not connect to the service. Check your connection and try again.',
+  );
+  state = 'provider';
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'The energy forecast is temporarily unavailable.',
+  );
+  state = 'upstream-timeout';
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'The forecast provider did not respond in time.',
+  );
+  await expect(page.getByText('internal upstream failure')).toHaveCount(0);
+  await expect(page.getByRole('banner').locator('.energy-api')).toContainText('Offline');
+  await expect(page.getByText('Demo data', { exact: true })).toHaveCount(0);
+});
+
+test('REST aborts a pending forecast at its deadline, then refreshes on retry and the next half-hour', async ({
+  page,
+}) => {
+  await page.clock.install({ time: now });
+  let pending = true;
+  let requests = 0;
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      if (new URL(route.request().url()).pathname !== '/api/energy-mix')
+        return commonResponse(route);
+      requests++;
+      if (!pending) return commonResponse(route);
+    },
+  );
+  await page.goto(restUrl('/energy-mix'));
+  await expect.poll(() => requests).toBeGreaterThan(0);
+  await page.clock.fastForward(25_100);
+  await expect(page.getByRole('alert')).toHaveText('The request timed out. Try again.');
+  pending = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('banner').locator('.energy-api')).toContainText('Online');
+  const before = requests;
+  await page.clock.fastForward(30 * 60_000);
+  await expect.poll(() => requests).toBeGreaterThan(before);
+  await expect(page.getByRole('banner').locator('.energy-api')).toContainText('Online');
+});
+
 test('REST planner shows the no-window response and can request an overnight recommendation for a shorter duration', async ({
   page,
 }) => {
@@ -238,7 +327,7 @@ test('REST planner shows the no-window response and can request an overnight rec
   expect(requests).toContain('2');
 });
 
-test('REST booking handles conflict, refreshes the schedule after creation and accepts cancellation with 204', async ({
+test('REST booking handles validation and conflict, persists on reload and updates the calendar when cancelled', async ({
   page,
 }) => {
   await page.clock.setFixedTime(now);
@@ -263,7 +352,12 @@ test('REST booking handles conflict, refreshes the schedule after creation and a
       const request = route.request();
       const url = new URL(request.url());
       if (url.pathname.endsWith('/availability')) {
-        return route.fulfill({ json: { availability: 'available', clean: null } });
+        return route.fulfill({
+          json: {
+            availability: attempts >= 2 && !cancelled ? 'occupied' : 'available',
+            clean: null,
+          },
+        });
       }
       if (url.pathname === '/api/reservations' && request.method() === 'GET') {
         scheduleReads++;
@@ -294,10 +388,13 @@ test('REST booking handles conflict, refreshes the schedule after creation and a
   await page.goto(restUrl('/charging-stations'));
   await page.getByRole('button', { name: 'Reserve EV-005' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create reservation' });
+  await dialog.getByLabel('Reservation date').fill('2026-12-03');
+  await expect(dialog.getByRole('alert')).toHaveText('Choose a start time in the future.');
+  const submit = dialog.getByRole('button', { name: 'Create reservation' });
+  await expect(submit).toBeDisabled();
   await dialog.getByLabel('Reservation date').fill('2026-12-05');
   await dialog.getByLabel('Start time', { exact: true }).fill('23:30');
   await dialog.getByRole('button', { name: '2h', exact: true }).click();
-  const submit = dialog.getByRole('button', { name: 'Create reservation' });
   await submit.click();
   await expect(dialog.getByRole('alert')).toContainText('This station is already reserved');
   await expect(dialog.getByText('private conflict detail')).toHaveCount(0);
@@ -318,13 +415,111 @@ test('REST booking handles conflict, refreshes the schedule after creation and a
   failRefresh = false;
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
-  await page.getByRole('button', { name: /View RES-TEST/ }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: /View RES-TEST/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Reservation Calendar', exact: true }).click();
+  const event = page.getByRole('link', { name: /Open RES-TEST/ });
+  await expect(event).toBeVisible();
+  await event.click();
   const details = page.getByRole('complementary', { name: 'Reservation details' });
   await details.getByRole('button', { name: 'Cancel reservation' }).click();
   await page.getByRole('button', { name: 'Confirm cancellation' }).click();
   await expect(page.getByText('Reservation RES-TEST cancelled.')).toBeVisible();
   await expect(details.getByText('Cancelled', { exact: true })).toBeVisible();
   expect(cancelled).toBe(true);
+  await page.getByRole('link', { name: 'Reservation Calendar', exact: true }).click();
+  await expect(event).toHaveCount(0);
+});
+
+test('REST treats a timed-out booking as unconfirmed and refreshes before offering another submit', async ({
+  page,
+}) => {
+  await page.clock.install({ time: now });
+  let creates = 0;
+  let scheduleReads = 0;
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/availability')) {
+        return route.fulfill({
+          json: { availability: creates ? 'occupied' : 'available', clean: null },
+        });
+      }
+      if (url.pathname === '/api/reservations') {
+        if (route.request().method() === 'POST') {
+          creates++;
+          return;
+        }
+        scheduleReads++;
+      }
+      return commonResponse(route);
+    },
+  );
+  await page.goto(restUrl('/charging-stations'));
+  await page.getByRole('button', { name: 'Reserve EV-005' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Create reservation' });
+  const submit = dialog.getByRole('button', { name: 'Create reservation' });
+  await submit.click();
+  await expect.poll(() => creates).toBe(1);
+  await page.clock.fastForward(25_100);
+  await expect(dialog.getByRole('alert')).toHaveText(
+    'Could not confirm the reservation change. Refresh the schedule before trying again.',
+  );
+  await expect(submit).toBeDisabled();
+  const before = scheduleReads;
+  await dialog.getByRole('button', { name: 'Refresh schedule' }).click();
+  await expect.poll(() => scheduleReads).toBeGreaterThan(before);
+  await expect(
+    dialog.getByText('This station is already reserved during part of the selected period.'),
+  ).toBeVisible();
+  await expect(submit).toBeDisabled();
+  expect(creates).toBe(1);
+});
+
+test('REST refreshes an unconfirmed cancellation without sending another write', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(now);
+  const reservation = {
+    id: 'RES-PENDING',
+    stationId: 'EV-001',
+    start: '2026-12-05T10:00:00Z',
+    end: '2026-12-05T11:00:00Z',
+    duration: 1,
+    clean: null,
+    owner: 'self',
+  };
+  let cancellations = 0;
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/api/reservations') {
+        return route.fulfill({ json: [{ ...reservation, cancelled: cancellations > 0 }] });
+      }
+      if (
+        url.pathname === `/api/reservations/${reservation.id}` &&
+        route.request().method() === 'PATCH'
+      ) {
+        cancellations++;
+        return route.fulfill({ status: 503 });
+      }
+      return commonResponse(route);
+    },
+  );
+  await page.goto(restUrl(`/my-reservations?reservation=${reservation.id}`));
+  const details = page.getByRole('complementary', { name: 'Reservation details' });
+  await details.getByRole('button', { name: 'Cancel reservation' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Cancel reservation' });
+  await dialog.getByRole('button', { name: 'Confirm cancellation' }).click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Could not confirm the reservation change.',
+  );
+  await expect(dialog.getByRole('button', { name: 'Confirm cancellation' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Refresh schedule' }).click();
+  await expect(details.getByText('Cancelled', { exact: true })).toBeVisible();
+  expect(cancellations).toBe(1);
 });
 
 test('REST reservation requests send browser credentials with the schedule and writes', async () => {

@@ -14,7 +14,7 @@ import { demoMode, workspaceServices } from '../../services/workspace';
 
 export function ChargingStations() {
   const { t } = usePreferences();
-  const { schedule, now, error, retry, openBooking } = useReservations();
+  const { schedule, now, error, refreshing, retry, openBooking } = useReservations();
   const [search, setSearch] = useState('');
   const [location, setLocation] = useState('');
   const stationRequest = useRequest(
@@ -81,7 +81,7 @@ export function ChargingStations() {
                   <td>
                     <AvailabilityBadge
                       value={
-                        schedule && !error
+                        schedule && !error && !refreshing
                           ? availabilityNow(station, schedule.reservations, now)
                           : undefined
                       }
@@ -98,7 +98,7 @@ export function ChargingStations() {
                       <button
                         className="text-button"
                         type="button"
-                        disabled={!schedule}
+                        disabled={!schedule || refreshing || Boolean(error)}
                         aria-label={t('Reserve {id}', { id: station.id })}
                         onClick={() => openBooking({ stationId: station.id })}
                       >

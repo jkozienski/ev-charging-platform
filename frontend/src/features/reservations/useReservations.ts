@@ -4,6 +4,7 @@ import type { BookingDefaults, Schedule } from './models';
 interface ReservationWorkspace {
   now: number;
   schedule: Schedule | undefined;
+  refreshing: boolean;
   error?: Error;
   retry: () => void;
   openBooking: (defaults?: BookingDefaults) => void;

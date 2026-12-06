@@ -6,7 +6,7 @@ import { Dialog } from '../../components/ui/Dialog';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { timeZone } from '../../lib/time';
 import type { Message, Translate } from '../../locales/messages';
-import { errorMessage } from '../../services/errorMessage';
+import { errorMessage, reservationOutcomeUnknown } from '../../services/errorMessage';
 import { demoMode } from '../../services/workspace';
 import type { Reservation, ReservationStatus, Station } from './models';
 import { ReservationBadge } from './ReservationBadges';
@@ -91,12 +91,16 @@ export function ReservationDetails({
   status,
   onClose,
   onCancel,
+  onRefresh,
+  canCancel,
 }: {
   reservation: Reservation;
   station: Station;
   status: ReservationStatus;
   onClose: () => void;
   onCancel: (id: string) => Promise<void>;
+  onRefresh: () => void;
+  canCancel: boolean;
 }) {
   const {
     t,
@@ -105,10 +109,11 @@ export function ReservationDetails({
   const [confirm, setConfirm] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Message>();
+  const [requiresRefresh, setRequiresRefresh] = useState(false);
   const cancelling = useRef(false);
 
   async function cancel() {
-    if (cancelling.current) return;
+    if (cancelling.current || !canCancel || requiresRefresh) return;
     cancelling.current = true;
     setPending(true);
     setError(undefined);
@@ -117,6 +122,7 @@ export function ReservationDetails({
       setConfirm(false);
     } catch (reason) {
       setError(errorMessage(reason, 'Could not cancel the reservation.', true));
+      setRequiresRefresh(reservationOutcomeUnknown(reason));
     } finally {
       cancelling.current = false;
       setPending(false);
@@ -181,8 +187,9 @@ export function ReservationDetails({
         {status === 'upcoming' && (
           <Button
             className="button--danger"
+            disabled={!canCancel}
             onClick={() => {
-              setError(undefined);
+              if (!requiresRefresh) setError(undefined);
               setConfirm(true);
             }}
           >
@@ -201,9 +208,25 @@ export function ReservationDetails({
             <Button onClick={() => setConfirm(false)} disabled={pending}>
               {t('Keep reservation')}
             </Button>
-            <Button className="button--danger" onClick={() => void cancel()} disabled={pending}>
-              {t(pending ? 'Cancelling…' : 'Confirm cancellation')}
-            </Button>
+            {requiresRefresh ? (
+              <Button
+                onClick={() => {
+                  onRefresh();
+                  setRequiresRefresh(false);
+                  setConfirm(false);
+                }}
+              >
+                {t('Refresh schedule')}
+              </Button>
+            ) : (
+              <Button
+                className="button--danger"
+                onClick={() => void cancel()}
+                disabled={pending || !canCancel}
+              >
+                {t(pending ? 'Cancelling…' : 'Confirm cancellation')}
+              </Button>
+            )}
           </>
         }
       >

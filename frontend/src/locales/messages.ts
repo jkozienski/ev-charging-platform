@@ -47,6 +47,12 @@ export const polish = {
   'Could not connect to the service. Check your connection and try again.':
     'Nie udało się połączyć z usługą. Sprawdź połączenie i spróbuj ponownie.',
   'The API URL is missing or invalid.': 'Brakuje adresu API lub adres jest nieprawidłowy.',
+  'The request timed out. Try again.': 'Upłynął limit czasu żądania. Spróbuj ponownie.',
+  'The energy forecast is temporarily unavailable.': 'Prognoza energii jest chwilowo niedostępna.',
+  'The forecast provider did not respond in time.': 'Dostawca prognozy nie odpowiedział na czas.',
+  'The API does not allow reservation changes from this site.':
+    'API odrzuca zmiany rezerwacji z tej strony.',
+  'Refresh schedule': 'Odśwież harmonogram',
   'Could not load the energy forecast.': 'Nie udało się wczytać prognozy energii.',
   'Stale forecast': 'Nieaktualna prognoza',
   'This reservation belongs to a different browser session.':
@@ -54,6 +60,8 @@ export const polish = {
   'Selected period has {reported} of {expected} forecast intervals.':
     'Wybrany okres zawiera {reported} z {expected} przedziałów prognozy.',
   '{coverage} coverage, available range {range}.': 'Pokrycie {coverage}, dostępny zakres {range}.',
+  '{coverage} coverage.': 'Pokrycie {coverage}.',
+  'The available range contains gaps.': 'Dostępny zakres zawiera luki.',
   'Could not load the charging schedule.': 'Nie udało się wczytać harmonogramu ładowania.',
   'Could not refresh the schedule.': 'Nie udało się odświeżyć harmonogramu.',
   'Could not load charging windows.': 'Nie udało się wczytać okien ładowania.',
