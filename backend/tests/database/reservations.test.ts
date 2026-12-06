@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { Pool } from 'pg';
-import { createApp } from '../../src/app.ts';
+import { createApp } from '../../src/create-app.ts';
 import { readDatabaseUrl } from '../../src/config/environment.ts';
 import { migrateDatabase } from '../../src/config/migrations.ts';
 import { createReservationRepository } from '../../src/repositories/reservations.ts';

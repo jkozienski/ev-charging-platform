@@ -85,7 +85,7 @@ For browser use, serve the apps on the same site, or proxy the API under the fro
 
 ## Architecture and tests
 
-`app.ts` configures Express routes and middleware. `server.ts` validates runtime settings, wires up the pool and services, and manages the listener. Controllers handle HTTP, services implement business rules, and repositories own SQL. Reservation writes and cancellation checks use parameterized statements and database constraints. Migration `002_reservation_integrity.sql` applies the session and overlap constraints to the existing schema.
+`create-app.ts` configures Express routes and middleware. `runtime.ts` validates runtime settings and wires up the pool and services. `app.ts` exports the configured Express app for Vercel, and `server.ts` manages the standalone listener. Controllers handle HTTP, services implement business rules, and repositories own SQL. Reservation writes and cancellation checks use parameterized statements and database constraints. Migration `002_reservation_integrity.sql` applies the session and overlap constraints to the existing schema.
 
 ```sh
 npm run lint

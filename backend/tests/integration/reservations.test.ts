@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createApp } from '../../src/app.ts';
+import { createApp } from '../../src/create-app.ts';
 import { issueSessionToken } from '../../src/utils/reservation-session.ts';
 import { serve } from '../fixtures/http.ts';
 import { unusedReservations } from '../fixtures/unused-reservations.ts';

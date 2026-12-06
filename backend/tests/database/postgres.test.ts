@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { createApp } from '../../src/app.ts';
+import { createApp } from '../../src/create-app.ts';
 import { createDatabasePool } from '../../src/config/database.ts';
 import { readDatabaseUrl } from '../../src/config/environment.ts';
 import { migrateDatabase } from '../../src/config/migrations.ts';

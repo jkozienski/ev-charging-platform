@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createApp } from '../../src/app.ts';
+import { createApp } from '../../src/create-app.ts';
 import { DatabaseUnavailableError } from '../../src/errors/database-error.ts';
 import type { Logger } from '../../src/middleware/logger.ts';
 import { serve } from '../fixtures/http.ts';

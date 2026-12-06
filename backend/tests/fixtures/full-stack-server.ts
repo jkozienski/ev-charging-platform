@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { isAbsolute } from 'node:path';
 import express from 'express';
 import { Pool } from 'pg';
-import { createApp } from '../../src/app.ts';
+import { createApp } from '../../src/create-app.ts';
 import { readDatabaseUrl } from '../../src/config/environment.ts';
 import { migrateDatabase } from '../../src/config/migrations.ts';
 import { createCarbonIntensityClient } from '../../src/integrations/carbon-intensity.ts';

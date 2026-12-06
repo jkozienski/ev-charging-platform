@@ -4,6 +4,21 @@ The planner shows the UK electricity generation forecast, finds the cleanest cha
 
 See the [backend setup](backend/README.md) for Neon, migrations, and seed data, and the [frontend setup](frontend/README.md) for local demo and REST modes.
 
+## Vercel deployment
+
+Use two Vercel projects connected to this repository. For local verification, use Node.js 24.
+
+| Project | Root Directory | Framework Preset | Production settings                                                                                                                                        |
+| ------- | -------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API     | `backend`      | Express          | Set `DATABASE_URL` to the pooled Neon URL and `CORS_ORIGINS` to `https://ev-charging-platform-omega.vercel.app`. Use the default Output Directory setting. |
+| Web     | `frontend`     | Vite             | Set `VITE_API_BASE_URL` to `/api` or leave it unset. Vite builds into `dist`.                                                                              |
+
+Use the exact frontend origin in `CORS_ORIGINS` without a trailing slash. The [frontend rewrite](frontend/vercel.json) forwards `/api/*` to the API project under the frontend origin, so the browser can persist the anonymous reservation cookie. It also serves `index.html` on direct workspace links such as `/overview`. If your Vercel domains change, update the API rewrite destination and the allowed frontend origin.
+
+Apply migrations and seed the stations against your intended Neon database using the [backend instructions](backend/README.md#set-up-neon-and-run-the-api). `DATABASE_URL_DIRECT` is used by those local database commands. The running API uses `DATABASE_URL`.
+
+After redeploying both projects, check that the [direct API health endpoint](https://ev-charging-platform-api.vercel.app/api/health) and [proxied health endpoint](https://ev-charging-platform-omega.vercel.app/api/health) both return `200` with `{"status":"ok"}`. Open the [workspace](https://ev-charging-platform-omega.vercel.app/overview) directly and refresh to verify the route. If the API returns a Vercel function error, open the backend project's **Logs** tab and look for the entry from `/api/health`.
+
 ## Testing
 
 | Suite                                     | Why it runs                                                                                                                                                                                                         |
