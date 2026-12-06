@@ -49,6 +49,8 @@ export const polish = {
   'The API URL is missing or invalid.': 'Brakuje adresu API lub adres jest nieprawidłowy.',
   'Could not load the energy forecast.': 'Nie udało się wczytać prognozy energii.',
   'Stale forecast': 'Nieaktualna prognoza',
+  'This reservation belongs to a different browser session.':
+    'Ta rezerwacja należy do innej sesji przeglądarki.',
   'Selected period has {reported} of {expected} forecast intervals.':
     'Wybrany okres zawiera {reported} z {expected} przedziałów prognozy.',
   '{coverage} coverage, available range {range}.': 'Pokrycie {coverage}, dostępny zakres {range}.',

@@ -7,6 +7,7 @@ import { createForecastService } from '../../src/services/forecast.ts';
 import { halfHourMs } from '../../src/utils/london-time.ts';
 import { generationRow } from '../fixtures/generation.ts';
 import { serve } from '../fixtures/http.ts';
+import { unusedReservations } from '../fixtures/unused-reservations.ts';
 
 const url = '/api/energy-mix?startDate=2026-12-05';
 const start = Date.parse('2026-12-05T00:00Z');
@@ -28,6 +29,7 @@ function makeApp(
   return createApp({
     getEnergyMix: createEnergyMixService(createForecastService(client, config, clock)),
     findChargingWindows: async () => assert.fail('Unexpected optimizer query'),
+    reservations: unusedReservations,
     checkDatabase: async () => assert.fail('Forecast must be independent of PostgreSQL'),
     listStations: async () => assert.fail('Forecast must be independent of PostgreSQL'),
     corsOrigins: [],

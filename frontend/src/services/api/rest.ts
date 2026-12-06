@@ -55,7 +55,11 @@ export function createRestServices(baseUrl: string, fetcher?: typeof fetch): Wor
       async loadSchedule(signal) {
         const [stations, reservations] = await Promise.all([
           loadStations(signal),
-          request('reservations', { query: { scope: 'schedule' }, signal }).then(readReservations),
+          request('reservations', {
+            query: { scope: 'schedule' },
+            signal,
+            credentials: 'include',
+          }).then(readReservations),
         ]);
         if (
           reservations.some(
@@ -76,7 +80,7 @@ export function createRestServices(baseUrl: string, fetcher?: typeof fetch): Wor
       },
       async createBooking(booking) {
         const created = readReservation(
-          await request('reservations', { method: 'POST', body: booking }),
+          await request('reservations', { method: 'POST', body: booking, credentials: 'include' }),
         );
         if (
           created.cancelled ||
@@ -93,6 +97,7 @@ export function createRestServices(baseUrl: string, fetcher?: typeof fetch): Wor
         const result = await request(`reservations/${encodeURIComponent(id)}`, {
           method: 'PATCH',
           body: { cancelled: true },
+          credentials: 'include',
         });
         if (result === undefined) return {};
         const cancelled = readReservation(result);

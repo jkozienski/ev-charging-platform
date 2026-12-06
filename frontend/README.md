@@ -26,19 +26,19 @@ Playwright starts and stops its own Vite server. Set `PLAYWRIGHT_CHANNEL=msedge`
 
 The workspace includes Energy Overview, Energy Mix, Charging Planner, Charging Stations, My Reservations, the Reservation Calendar, and Settings. Change the interface language or appearance in the header or Settings. The browser remembers both preferences.
 
-The workspace displays UK time (`Europe/London`) with dates and numbers formatted for the selected language. API timestamps are ISO 8601 instants with an explicit offset. Charging durations are elapsed hours. Manual times that are skipped or repeated during a clock change require a different selection. A recommendation already identifies a specific instant. The calendar's Day view shows two complete UK dates so overnight reservations can be inspected.
+Forecast periods and reservations use UK time (`Europe/London`). The header displays the API update time in the browser's local time zone. Dates and numbers follow the selected language. API timestamps are ISO 8601 instants with an explicit offset. Charging durations are elapsed hours. Manual times that are skipped or repeated during a clock change require a different selection. A recommendation already identifies a specific instant. The calendar's Day view shows two complete UK dates so overnight reservations can be inspected.
 
 ## Data modes
 
 The app starts in **Demo data** mode without an environment file or a backend. The forecast is synthetic and today deliberately has one missing half-hour interval. Demo bookings use an in-memory schedule that resets on a full reload.
 
-The backend serves the energy mix, charging recommendations, and charging station list. Follow the [backend setup](../backend/README.md) to start it with PostgreSQL. Copy `.env.example` to `.env.local`, set `VITE_DATA_MODE=rest`, configure `VITE_API_BASE_URL`, and restart Vite. Use an HTTP(S) URL or a path served by a same-origin proxy. A separate API origin must allow requests from the frontend origin. All Vite environment variables are public browser configuration.
+The backend serves the energy mix, charging recommendations, charging stations, and persistent reservations. Follow the [backend setup](../backend/README.md) to start it with PostgreSQL. Copy `.env.example` to `.env.local`, set `VITE_DATA_MODE=rest`, configure `VITE_API_BASE_URL`, and restart Vite. Use an HTTP(S) URL or a path served by a same-origin proxy. For local REST reservations, use the same hostname for both apps, such as frontend `http://localhost:5173` and backend `http://localhost:3000`. Add the frontend origin to `CORS_ORIGINS` for the backend. All Vite environment variables are public browser configuration.
 
-The Charging Stations page can show the live station list while the reservation schedule is unavailable. Availability is marked **Not verified** and the reserve action is disabled until a schedule loads. Reservation endpoints are planned for a later backend stage.
+The Charging Stations page can show the live station list while the reservation schedule is unavailable. Availability is marked **Not verified** and the reserve action is disabled until a schedule loads. The first successful booking sets an anonymous owner cookie, which allows the same browser to see and cancel its bookings after a reload.
 
 The Energy API indicator shows stale forecast data explicitly and uses the server's last successful forecast retrieval time. It retains that time if a later request fails. Partial days show available and expected interval counts, coverage percentage, and the range of available data. Forecast errors stay visible in REST mode.
 
-### Proposed REST contract
+### REST contract
 
 The base URL includes the API prefix. The following paths are relative to that base. Dates are UK calendar dates in `YYYY-MM-DD` format.
 

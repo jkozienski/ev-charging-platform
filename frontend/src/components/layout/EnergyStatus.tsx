@@ -30,9 +30,9 @@ export function EnergyStatus({ mobile = false }: { mobile?: boolean }) {
         <time
           className="energy-api__state"
           dateTime={isoInstant(lastSuccessAt)}
-          title={format.formatTimestamp(isoInstant(lastSuccessAt))}
+          title={format.formatLocalTimestamp(lastSuccessAt)}
         >
-          {t('Last updated: {time}', { time: format.formatTime(isoInstant(lastSuccessAt)) })}
+          {t('Last updated: {time}', { time: format.formatLocalTime(lastSuccessAt) })}
         </time>
       )}
     </div>

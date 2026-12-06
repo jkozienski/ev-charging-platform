@@ -5,10 +5,12 @@ import { createCarbonIntensityClient } from './integrations/carbon-intensity.ts'
 import { logJson } from './middleware/logger.ts';
 import { createStationRepository } from './repositories/charging-stations.ts';
 import { checkDatabase } from './repositories/health.ts';
+import { createReservationRepository } from './repositories/reservations.ts';
 import { createStationService } from './services/charging-stations.ts';
 import { createChargingWindowService } from './services/charging-windows.ts';
 import { createEnergyMixService } from './services/energy-mix.ts';
 import { createForecastService } from './services/forecast.ts';
+import { createReservationService } from './services/reservations.ts';
 
 function start() {
   const { port, corsOrigins, databaseUrl } = readServerConfig(process.env);
@@ -22,10 +24,12 @@ function start() {
 
   const app = createApp({
     corsOrigins,
+    secureCookies: process.env.NODE_ENV === 'production',
     checkDatabase: () => checkDatabase(pool),
     listStations: createStationService(createStationRepository(pool)),
     getEnergyMix: createEnergyMixService(forecasts),
     findChargingWindows: createChargingWindowService(forecasts),
+    reservations: createReservationService(createReservationRepository(pool)),
   });
   const server = app.listen(port, () => logJson('info', { event: 'server.listening', port }));
   server.once('error', () => {

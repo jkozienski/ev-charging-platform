@@ -21,6 +21,10 @@ export function errorMessage(error: unknown, fallback: Message, mutation = false
   if (error.kind === 'network')
     return 'Could not connect to the service. Check your connection and try again.';
   switch (error.status) {
+    case 403:
+      return fallback === 'Could not cancel the reservation.'
+        ? 'This reservation belongs to a different browser session.'
+        : fallback;
     case 400:
     case 422:
       return mutation ? 'Check the reservation details and try again.' : fallback;

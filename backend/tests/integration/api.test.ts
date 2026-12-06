@@ -4,6 +4,7 @@ import { createApp } from '../../src/app.ts';
 import { DatabaseUnavailableError } from '../../src/errors/database-error.ts';
 import type { Logger } from '../../src/middleware/logger.ts';
 import { serve } from '../fixtures/http.ts';
+import { unusedReservations } from '../fixtures/unused-reservations.ts';
 
 const allowedOrigin = 'http://localhost:5173';
 const station = {
@@ -20,6 +21,7 @@ const defaults = {
   listStations: async () => [station],
   getEnergyMix: async () => assert.fail('Unexpected forecast query'),
   findChargingWindows: async () => assert.fail('Unexpected optimizer query'),
+  reservations: unusedReservations,
   logger: () => {},
 };
 

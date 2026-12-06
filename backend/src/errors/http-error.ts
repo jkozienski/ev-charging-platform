@@ -5,6 +5,57 @@ const problems = {
     detail: 'This endpoint accepts no query parameters.',
   },
   NOT_FOUND: { status: 404, title: 'Not Found', detail: 'The requested endpoint does not exist.' },
+  INVALID_RESERVATION: {
+    status: 400,
+    title: 'Bad Request',
+    detail:
+      'Check the reservation fields, the future start time, and the duration of 1 to 6 full hours.',
+  },
+  STATION_NOT_FOUND: {
+    status: 404,
+    title: 'Not Found',
+    detail: 'The charging station does not exist.',
+  },
+  RESERVATION_NOT_FOUND: {
+    status: 404,
+    title: 'Not Found',
+    detail: 'The reservation does not exist.',
+  },
+  RESERVATION_FORBIDDEN: {
+    status: 403,
+    title: 'Forbidden',
+    detail: 'The reservation requires its owning browser session.',
+  },
+  ORIGIN_FORBIDDEN: {
+    status: 403,
+    title: 'Forbidden',
+    detail: 'This origin cannot change reservations.',
+  },
+  RESERVATION_CONFLICT: {
+    status: 409,
+    title: 'Conflict',
+    detail: 'The station is already booked for part of the selected period.',
+  },
+  STATION_UNAVAILABLE: {
+    status: 409,
+    title: 'Conflict',
+    detail: 'The station is under maintenance during the selected period.',
+  },
+  RESERVATION_CANNOT_CANCEL: {
+    status: 409,
+    title: 'Conflict',
+    detail: 'Only upcoming reservations can be cancelled.',
+  },
+  RESERVATION_BODY_TOO_LARGE: {
+    status: 413,
+    title: 'Content Too Large',
+    detail: 'The reservation request body exceeds 8 KB.',
+  },
+  UNSUPPORTED_RESERVATION_MEDIA_TYPE: {
+    status: 415,
+    title: 'Unsupported Media Type',
+    detail: 'Send a reservation request as JSON.',
+  },
   INVALID_FORECAST_DATE: {
     status: 400,
     title: 'Bad Request',

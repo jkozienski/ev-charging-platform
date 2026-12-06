@@ -1,6 +1,6 @@
 # EV Charging Planner backend
 
-The Express API is a separate Node.js application with strict TypeScript and PostgreSQL. It serves database readiness, charging stations, the Great Britain energy mix, and recommended charging windows. Use Node.js 24 or later and npm.
+The Express API is a separate Node.js application with strict TypeScript and PostgreSQL. It serves database readiness, charging stations, forecasts, charging recommendations, and persistent reservations. Use Node.js 24 or later and npm.
 
 ## Set up Neon and run the API
 
@@ -39,14 +39,14 @@ Use the exact browser origin in `CORS_ORIGINS`, including the port when it is no
 | `GET /api/energy-mix?startDate=YYYY-MM-DD` | `200` with three UK dates, daily averages and coverage, available half-hour readings, and forecast freshness. `startDate` is today's date in `Europe/London`.                                         |
 | `GET /api/charging-windows/optimal`        | `200` with ranked windows for `duration` (1–6 elapsed hours), `startDate`, and exclusive `endDate`. Returns `422 NO_CHARGING_WINDOW` when the selected range lacks enough consecutive forecast slots. |
 
-Errors use `application/problem+json` and include the request ID for correlation with structured logs. The forecast returns `502` for invalid provider responses, `503` when no forecast is available, and `504` after timeouts, if no eligible cache is available. See the [OpenAPI document](./openapi.yaml) and [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457).
+Errors use `application/problem+json` and include the request ID for correlation with structured logs. The forecast returns `502` for invalid provider responses, `503` when no forecast is available, and `504` after timeouts if no eligible cache is available. Reservation endpoints and their status codes are documented in the [OpenAPI document](./openapi.yaml). [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
 
 ```sh
 curl -fsS http://localhost:3000/api/health
 curl -fsS http://localhost:3000/api/charging-stations
 ```
 
-To verify in the browser, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_DATA_MODE=rest` and `VITE_API_BASE_URL=http://localhost:3000/api`, then run `npm run dev` from `frontend/`. Open `/energy-mix` to see forecast coverage, or open `/charging-planner` and choose a duration and period. Open `/charging-stations` and confirm that the three seeded stations appear. Availability remains **Not verified** while the reservation schedule is pending.
+To verify in the browser, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_DATA_MODE=rest` and `VITE_API_BASE_URL=http://localhost:3000/api`, then run `npm run dev` from `frontend/`. Use `localhost` for both applications. Open `/charging-stations`, create a future booking, and confirm it persists after refreshing `/my-reservations`. Cancel it and check that the interval becomes available again.
 
 ## Carbon Intensity forecast
 
@@ -64,9 +64,24 @@ The energy mix and optimizer use the same forecast cache. The query accepts tomo
 
 The highest average clean-energy share ranks first, with ties going to the earliest start. The API also returns up to three ranked, non-overlapping alternatives for the planner, along with coverage for the selected range and forecast freshness. The frontend shows the no-window response as its empty state. Upstream failures retain their separate error responses.
 
+## Reservations and anonymous sessions
+
+| Endpoint                                       | Behavior                                                                                                            |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/charging-stations/{id}/availability` | `200` with `{ availability, clean }` for explicit `start` and `end` timestamps.                                     |
+| `GET /api/reservations`                        | `200` with the browser session's reservations. `?scope=schedule` also includes other sessions' active reservations. |
+| `POST /api/reservations`                       | `201` with the booking for `{ stationId, start, duration }`. An overlap or station maintenance returns `409`.       |
+| `PATCH /api/reservations/{id}`                 | `204` for `{ "cancelled": true }`. A different browser session receives `403`.                                      |
+
+Bookings use elapsed durations from one to six hours. Both availability and the database use half-open `[start, end)` ranges. The `reservations_no_overlap` GiST exclusion constraint blocks overlapping active reservations on the same station, including concurrent writes. Adjacent reservations and simultaneous bookings on different stations are allowed. The cancellation timestamp removes the reservation from that constraint. The migration enables `btree_gist` and will fail if existing active rows overlap. [Neon `btree_gist` documentation](https://neon.com/docs/extensions/btree_gist) · [PostgreSQL range constraints](https://www.postgresql.org/docs/current/rangetypes.html#RANGETYPES-CONSTRAINT)
+
+A first successful booking sets an opaque HttpOnly, SameSite=Lax cookie. Production adds Secure and uses a `__Host-` cookie. PostgreSQL stores the token hash and its one-year expiry. Creating a session and its first booking is atomic. The owner cookie is required for cancellation and owned listings. Losing the cookie or switching browsers loses access to past bookings, while the booked periods stay in the schedule. [Cookie attributes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie)
+
+For browser use, serve the apps on the same site, or proxy the API under the frontend origin. For separate origins on the same site, include the exact frontend origin in `CORS_ORIGINS`. The frontend sends credentials on reservation requests. The server requires JSON for writes, caps bodies at 8 KB, and rejects mutations from origins outside its allowlist. Public schedule rows contain booking periods, station IDs, and opaque reservation IDs. Forecast estimates are currently `null` for new bookings and availability checks, so these operations work during a forecast outage.
+
 ## Architecture and tests
 
-`app.ts` configures Express routes and middleware. `server.ts` validates runtime settings, wires up the pool and services, and manages the listener. Controllers handle HTTP, the station service maps records to the frontend contract, and repositories own SQL. The reservation table establishes the station relationship, an elapsed duration of one to six hours, and indexes for station and owner lookups. Overlap prevention and reservation ownership enforcement belong to Stage 7.
+`app.ts` configures Express routes and middleware. `server.ts` validates runtime settings, wires up the pool and services, and manages the listener. Controllers handle HTTP, services implement business rules, and repositories own SQL. Reservation writes and cancellation checks use parameterized statements and database constraints. Migration `002_reservation_integrity.sql` applies the session and overlap constraints to the existing schema.
 
 ```sh
 npm run lint
@@ -79,6 +94,6 @@ npm run build
 
 The Node test runner covers configuration, Express response contracts, CORS, and sanitized failures. Forecast tests mock upstream HTTP and control the clock to cover filtering, missing and duplicate slots, DST, retries, cache expiration and coalescing, and stale fallback. Optimizer tests cover each duration, ties, date boundaries, gaps, and cache reuse across endpoints. The coverage report lists modules loaded by those tests.
 
-To run the PostgreSQL tests, provision a disposable local database or a dedicated Neon test branch and database. Set `TEST_DATABASE_URL` to its **direct** connection URL in an ignored `backend/.env.test` file or in your shell, then run `npm run test:db`. Use a role that can create schemas in that database. The suite creates and removes a uniquely named test schema and checks real migrations, seed idempotency, constraints, and HTTP responses through the PostgreSQL repository.
+To run the PostgreSQL tests, provision a disposable local database or a dedicated Neon test branch and database. Set `TEST_DATABASE_URL` to its **direct** connection URL in an ignored `backend/.env.test` file or in your shell, then run `npm run test:db`. Use a role that can create schemas and install trusted extensions in that database. The suite creates and removes uniquely named test schemas and checks real migrations, seed idempotency, persisted reservations, session isolation, and concurrent conflict handling through the PostgreSQL repository.
 
 For the browser smoke test, start both applications with the REST settings above, set `EV_TEST_STAGE4_FRONTEND_URL` to the running frontend origin, and run `npm test -- tests/stage-four-live.spec.ts` from `frontend/`. Browser setup is documented in the [frontend README](../frontend/README.md).

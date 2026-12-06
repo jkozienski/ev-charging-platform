@@ -8,6 +8,8 @@ import { ApiError } from '../src/services/api/client';
 
 const now = new Date('2026-12-04T12:07:00Z');
 
+test.use({ timezoneId: 'Europe/Warsaw' });
+
 function restUrl(path: string) {
   return new URL(path, process.env.EV_TEST_REST_URL).toString();
 }
@@ -63,7 +65,10 @@ test('REST energy mix shows partial coverage and the original timestamp of stale
   await page.goto(restUrl('/energy-mix'));
   const status = page.getByRole('banner').locator('.energy-api');
   await expect(status).toContainText('Stale forecast');
-  await expect(status.locator('time')).toContainText('Last updated: 10:30');
+  const updatedAt = status.locator('time');
+  await expect(updatedAt).toHaveText('Last updated: 11:30');
+  await expect(updatedAt).toHaveAttribute('datetime', '2026-12-04T10:30:00Z');
+  await expect(updatedAt).toHaveAttribute('title', /11:30/);
   await expect(page.getByText('Day after has 2 of 48 intervals.', { exact: false })).toBeVisible();
   await expect(page.getByText('4.2% coverage, available range', { exact: false })).toBeVisible();
   await expect(page.getByText('Cleanest complete day:', { exact: false })).toBeVisible();
@@ -126,14 +131,14 @@ test('REST forecast reports real failure and recovery, preserving the last succe
   offline = false;
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(status).toContainText('Online');
-  await expect(status.locator('time')).toContainText('Last updated: 12:07');
+  await expect(status.locator('time')).toContainText('Last updated: 13:07');
   await expect(
     page.getByRole('img', { name: 'Half-hourly clean energy forecast chart' }),
   ).toBeVisible();
   offline = true;
   await page.clock.fastForward(12 * 60 * 60 * 1000);
   await expect(status).toContainText('Offline');
-  await expect(status.locator('time')).toContainText('Last updated: 12:07');
+  await expect(status.locator('time')).toContainText('Last updated: 13:07');
   expect(energyRequests).toBeGreaterThanOrEqual(3);
 });
 
@@ -320,6 +325,35 @@ test('REST booking handles conflict, refreshes the schedule after creation and a
   await expect(page.getByText('Reservation RES-TEST cancelled.')).toBeVisible();
   await expect(details.getByText('Cancelled', { exact: true })).toBeVisible();
   expect(cancelled).toBe(true);
+});
+
+test('REST reservation requests send browser credentials with the schedule and writes', async () => {
+  const calls: Array<{ path: string; credentials?: RequestCredentials }> = [];
+  const booking = { stationId: 'EV-001', start: '2026-12-05T23:30:00Z', duration: 2 as const };
+  const reservation = {
+    ...booking,
+    id: 'RES-TEST',
+    end: '2026-12-06T01:30:00Z',
+    clean: null,
+    owner: 'self',
+    cancelled: false,
+  };
+  const api = createRestServices('http://localhost:3000/api', async (input, options) => {
+    const path = new URL(String(input)).pathname;
+    calls.push({ path, credentials: options?.credentials });
+    if (options?.method === 'POST') return Response.json(reservation, { status: 201 });
+    if (options?.method === 'PATCH') return new Response(null, { status: 204 });
+    return Response.json([]);
+  });
+  await api.reservations.loadSchedule();
+  await api.reservations.createBooking(booking);
+  await api.reservations.cancelBooking(reservation.id);
+  expect(calls).toEqual([
+    { path: '/api/charging-stations', credentials: 'same-origin' },
+    { path: '/api/reservations', credentials: 'include' },
+    { path: '/api/reservations', credentials: 'include' },
+    { path: '/api/reservations/RES-TEST', credentials: 'include' },
+  ]);
 });
 
 test('REST client rejects malformed payloads and maps status codes to user-facing messages', async () => {

@@ -3,6 +3,7 @@ import {
   NoChargingWindowError,
 } from '../errors/charging-window-error.ts';
 import { cleanShare } from '../types/forecast.ts';
+import { isChargingDuration } from '../types/charging-duration.ts';
 import type { ForecastInterval, ForecastRange } from '../types/forecast.ts';
 import {
   describeCoverage,
@@ -16,10 +17,6 @@ const scoreScale = 1_000_000_000;
 
 interface ScoredWindow extends ForecastRange {
   score: number;
-}
-
-export function isChargingDuration(hours: number): boolean {
-  return Number.isInteger(hours) && hours >= 1 && hours <= 6;
 }
 
 export function optimizeCharging(

@@ -122,8 +122,187 @@ paths:
           $ref: '#/components/responses/Problem'
         '504':
           $ref: '#/components/responses/Problem'
+  /charging-stations/{id}/availability:
+    get:
+      summary: Check availability for a booking of one to six hours
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: start
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - in: query
+          name: end
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: The station's availability for the half-open period.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [availability, clean]
+                properties:
+                  availability:
+                    enum: [available, occupied, unavailable]
+                  clean:
+                    $ref: '#/components/schemas/Percentage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /reservations:
+    get:
+      summary: List owned reservations or the public schedule
+      parameters:
+        - in: query
+          name: scope
+          description: The schedule includes active reservations and the owning session's cancelled reservations.
+          schema:
+            enum: [mine, schedule]
+            default: mine
+      responses:
+        '200':
+          description: Reservations ordered by start time. Ownership is relative to the presented cookie.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+    post:
+      summary: Book a station and establish an anonymous session on first success
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stationId, start, duration]
+              additionalProperties: false
+              properties:
+                stationId:
+                  type: string
+                start:
+                  type: string
+                  format: date-time
+                duration:
+                  $ref: '#/components/schemas/ChargingDuration'
+      responses:
+        '201':
+          description: The confirmed reservation. A new owner receives an HttpOnly cookie.
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /reservations/{id}:
+    patch:
+      summary: Cancel an upcoming reservation owned by the browser session
+      security:
+        - ReservationSession: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cancelled]
+              additionalProperties: false
+              properties:
+                cancelled:
+                  const: true
+      responses:
+        '204':
+          description: The reservation is cancelled. Repeating an owned cancellation succeeds.
+        '400':
+          $ref: '#/components/responses/Problem'
+        '403':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
 components:
+  securitySchemes:
+    ReservationSession:
+      type: apiKey
+      in: cookie
+      name: __Host-ev-reservation-session
+      description: On local HTTP the development cookie is named ev-reservation-session.
   schemas:
+    ChargingDuration:
+      type: integer
+      minimum: 1
+      maximum: 6
+    Reservation:
+      type: object
+      required: [id, stationId, start, end, duration, clean, owner, cancelled]
+      properties:
+        id:
+          type: string
+          format: uuid
+        stationId:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        duration:
+          $ref: '#/components/schemas/ChargingDuration'
+        clean:
+          $ref: '#/components/schemas/Percentage'
+        owner:
+          enum: [self, other]
+        cancelled:
+          type: boolean
     EnergyMixReport:
       type: object
       required: [days, average, cleanestDay, intervals, forecast]
@@ -306,6 +485,16 @@ components:
           enum:
             - BAD_REQUEST
             - NOT_FOUND
+            - INVALID_RESERVATION
+            - STATION_NOT_FOUND
+            - RESERVATION_NOT_FOUND
+            - RESERVATION_FORBIDDEN
+            - ORIGIN_FORBIDDEN
+            - RESERVATION_CONFLICT
+            - STATION_UNAVAILABLE
+            - RESERVATION_CANNOT_CANCEL
+            - RESERVATION_BODY_TOO_LARGE
+            - UNSUPPORTED_RESERVATION_MEDIA_TYPE
             - DATABASE_UNAVAILABLE
             - INTERNAL_ERROR
             - INVALID_FORECAST_DATE

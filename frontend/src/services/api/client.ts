@@ -16,6 +16,7 @@ export function createClient(baseUrl: string, fetcher: typeof fetch = fetch) {
       query?: Record<string, string>;
       body?: unknown;
       signal?: AbortSignal;
+      credentials?: RequestCredentials;
     } = {},
   ): Promise<unknown> {
     let url: URL;
@@ -45,7 +46,7 @@ export function createClient(baseUrl: string, fetcher: typeof fetch = fetch) {
         method: options.method ?? 'GET',
         signal: options.signal,
         headers,
-        credentials: 'same-origin',
+        credentials: options.credentials ?? 'same-origin',
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
       });
     } catch {

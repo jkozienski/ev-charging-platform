@@ -1,6 +1,7 @@
 import { InvalidChargingWindowQueryError } from '../errors/charging-window-error.ts';
 import { isoInstant, londonDate, londonMidnight } from '../utils/london-time.ts';
-import { isChargingDuration, optimizeCharging } from './charging-optimizer.ts';
+import { isChargingDuration } from '../types/charging-duration.ts';
+import { optimizeCharging } from './charging-optimizer.ts';
 import type { createForecastService } from './forecast.ts';
 
 export function createChargingWindowService(

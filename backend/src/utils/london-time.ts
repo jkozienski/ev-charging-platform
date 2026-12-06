@@ -1,6 +1,7 @@
 import { Temporal } from '@js-temporal/polyfill';
 
-export const halfHourMs = 30 * 60 * 1000;
+export const hourMs = 60 * 60 * 1000;
+export const halfHourMs = hourMs / 2;
 const zone = 'Europe/London';
 
 export function londonDate(ms: number): Temporal.PlainDate {

@@ -8,6 +8,7 @@ import { createForecastService } from '../../src/services/forecast.ts';
 import { halfHourMs } from '../../src/utils/london-time.ts';
 import { completeMix, generationRow } from '../fixtures/generation.ts';
 import { serve } from '../fixtures/http.ts';
+import { unusedReservations } from '../fixtures/unused-reservations.ts';
 
 const now = Date.parse('2026-12-06T08:00Z');
 const clock = () => now;
@@ -31,6 +32,7 @@ function makeApp(fetcher: typeof fetch) {
   return createApp({
     findChargingWindows: createChargingWindowService(forecasts, clock),
     getEnergyMix: createEnergyMixService(forecasts),
+    reservations: unusedReservations,
     checkDatabase: async () => assert.fail('Forecast must be independent of PostgreSQL'),
     listStations: async () => assert.fail('Forecast must be independent of PostgreSQL'),
     corsOrigins: [],

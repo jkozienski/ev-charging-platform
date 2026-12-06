@@ -10,6 +10,7 @@ import { checkDatabase } from '../../src/repositories/health.ts';
 import { seedStations } from '../../src/repositories/seed-stations.ts';
 import { createStationService } from '../../src/services/charging-stations.ts';
 import { serve } from '../fixtures/http.ts';
+import { unusedReservations } from '../fixtures/unused-reservations.ts';
 
 test(
   'isolated PostgreSQL migration, schema constraints, and station API',
@@ -48,6 +49,7 @@ test(
                   listStations: createStationService(createStationRepository(client)),
                   getEnergyMix: async () => assert.fail('Unexpected forecast query'),
                   findChargingWindows: async () => assert.fail('Unexpected optimizer query'),
+                  reservations: unusedReservations,
                   logger: () => {},
                 }),
               );
@@ -98,6 +100,9 @@ test(
                 ),
                 { code: '23514', constraint: 'charging_stations_maintenance_period' },
               );
+              await client.query('INSERT INTO reservation_sessions(token_hash) VALUES ($1)', [
+                Buffer.alloc(32),
+              ]);
               const insert = (stationId: string, duration: number, end: string) =>
                 client.query(
                   `

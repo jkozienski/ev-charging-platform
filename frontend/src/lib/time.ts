@@ -62,14 +62,26 @@ export function endOfBooking(start: string, duration: Duration) {
 export function createFormatters(language: 'en' | 'pl') {
   const locale = language === 'pl' ? 'pl-PL' : 'en-GB';
   const dateOptions = { timeZone, day: '2-digit', month: 'short' } as const;
-  const timeOptions = { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
+  const timeOptions = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
   const date = {
     short: new Intl.DateTimeFormat(locale, dateOptions),
     long: new Intl.DateTimeFormat(locale, { ...dateOptions, year: 'numeric' }),
     weekday: new Intl.DateTimeFormat(locale, { ...dateOptions, weekday: 'short' }),
   };
-  const clock = new Intl.DateTimeFormat(locale, timeOptions);
-  const zonedClock = new Intl.DateTimeFormat(locale, { ...timeOptions, timeZoneName: 'short' });
+  const clock = new Intl.DateTimeFormat(locale, { ...timeOptions, timeZone });
+  const zonedClock = new Intl.DateTimeFormat(locale, {
+    ...timeOptions,
+    timeZone,
+    timeZoneName: 'short',
+  });
+  const localClock = new Intl.DateTimeFormat(locale, timeOptions);
+  const localTimestamp = new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    ...timeOptions,
+    timeZoneName: 'short',
+  });
   const hours = new Intl.NumberFormat(locale, { style: 'unit', unit: 'hour', unitDisplay: 'long' });
   const percent = new Intl.NumberFormat(locale, {
     style: 'percent',
@@ -87,6 +99,8 @@ export function createFormatters(language: 'en' | 'pl') {
   return {
     formatDay,
     formatTime: (iso: string) => clock.format(instantMs(iso)),
+    formatLocalTime: (ms: number) => localClock.format(ms),
+    formatLocalTimestamp: (ms: number) => localTimestamp.format(ms),
     formatTimestamp: (iso: string) => {
       const ms = instantMs(iso);
       return `${date.long.format(ms)}, ${bookingTime(ms)}`;
