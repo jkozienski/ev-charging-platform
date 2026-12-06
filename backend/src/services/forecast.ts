@@ -22,8 +22,7 @@ export function createForecastService(
   );
 
   return {
-    async getForecast(startDate?: string) {
-      const now = clock();
+    async getForecast(startDate?: string, now = clock()) {
       const day = londonDate(now);
       if (startDate !== undefined && startDate !== day.toString())
         throw new InvalidForecastDateError();

@@ -174,6 +174,65 @@ test('REST overview shows a loading state then handles an empty forecast and sch
   ).toHaveCount(0);
 });
 
+test('REST planner shows the no-window response and can request an overnight recommendation for a shorter duration', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(now);
+  const start = '2026-12-05T23:30:00Z';
+  const end = '2026-12-06T01:30:00Z';
+  const requests: string[] = [];
+
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== '/api/charging-windows/optimal') return commonResponse(route);
+      const duration = url.searchParams.get('duration');
+      requests.push(duration ?? '');
+      expect(url.searchParams.get('startDate')).toBe('2026-12-05');
+      expect(url.searchParams.get('endDate')).toBe('2026-12-07');
+      if (duration !== '2')
+        return route.fulfill({ status: 422, json: { code: 'NO_CHARGING_WINDOW' } });
+      return route.fulfill({
+        json: [
+          {
+            start,
+            end,
+            duration: 2,
+            clean: 72.5,
+            forecast: { status: 'stale', fetchedAt: '2026-12-04T10:30:00Z', ageSeconds: 5820 },
+            rangeCoverage: {
+              startDate: '2026-12-05',
+              endDate: '2026-12-07',
+              reportedIntervals: 4,
+              expectedIntervals: 96,
+              complete: false,
+              percent: 400 / 96,
+              availableRange: { start, end },
+              hasGaps: false,
+            },
+          },
+        ],
+      });
+    },
+  );
+
+  await page.goto(restUrl('/charging-planner'));
+  await expect(
+    page.getByText('No complete forecast is available for this duration.'),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '2h', exact: true }).click();
+  await page.getByRole('button', { name: 'Find optimal window' }).click();
+  const recommendation = page.getByRole('region', { name: 'Recommended charging window' });
+  await expect(recommendation).toContainText('05 Dec 2026, 23:30');
+  await expect(recommendation).toContainText('06 Dec 2026, 01:30');
+  await expect(recommendation).toContainText('72.5%');
+  await expect(recommendation).toContainText('Stale forecast');
+  await expect(page.getByText('Selected period has 4 of 96 forecast intervals.')).toBeVisible();
+  expect(requests).toContain('3');
+  expect(requests).toContain('2');
+});
+
 test('REST booking handles conflict, refreshes the schedule after creation and accepts cancellation with 204', async ({
   page,
 }) => {

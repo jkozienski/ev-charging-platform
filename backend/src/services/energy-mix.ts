@@ -1,7 +1,8 @@
 import type { Temporal } from '@js-temporal/polyfill';
 import { cleanShare, fuels } from '../types/forecast.ts';
 import type { ForecastInterval, GenerationMix } from '../types/forecast.ts';
-import { halfHourMs, isoInstant, londonMidnight } from '../utils/london-time.ts';
+import { describeCoverage } from '../utils/forecast-intervals.ts';
+import { isoInstant, londonMidnight } from '../utils/london-time.ts';
 import type { createForecastService } from './forecast.ts';
 
 function averageMix(intervals: readonly ForecastInterval[]): GenerationMix | null {
@@ -24,24 +25,11 @@ export function summarizeEnergyMix(
     const end = londonMidnight(date.add({ days: 1 }));
     const available = intervals.filter((slot) => slot.start >= start && slot.end <= end);
     const mix = averageMix(available);
-    const reportedIntervals = available.length;
-    const expectedIntervals = (end - start) / halfHourMs;
-    const first = available[0];
-    const last = available.at(-1);
     return {
       day: date.toString(),
       mix,
       clean: mix ? cleanShare(mix) : null,
-      reportedIntervals,
-      expectedIntervals,
-      coverage: {
-        complete: reportedIntervals === expectedIntervals,
-        percent: (reportedIntervals * 100) / expectedIntervals,
-        availableRange:
-          first && last ? { start: isoInstant(first.start), end: isoInstant(last.end) } : null,
-        hasGaps:
-          first && last ? (last.end - first.start) / halfHourMs !== reportedIntervals : false,
-      },
+      ...describeCoverage({ start, end }, available),
     };
   });
 

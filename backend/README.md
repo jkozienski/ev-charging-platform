@@ -1,6 +1,6 @@
 # EV Charging Planner backend
 
-The Express API is a separate Node.js application with strict TypeScript and PostgreSQL. It serves database readiness, charging stations, and the Great Britain energy mix. Use Node.js 24 or later and npm.
+The Express API is a separate Node.js application with strict TypeScript and PostgreSQL. It serves database readiness, charging stations, the Great Britain energy mix, and recommended charging windows. Use Node.js 24 or later and npm.
 
 ## Set up Neon and run the API
 
@@ -32,11 +32,12 @@ Use the exact browser origin in `CORS_ORIGINS`, including the port when it is no
 
 ## API and verification
 
-| Endpoint                                   | Successful response                                                                                                                                           |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/health`                          | `200` with `{ "status": "ok" }` when PostgreSQL answers a connectivity check. Returns `503` when the check fails.                                             |
-| `GET /api/charging-stations`               | `200` with a JSON array containing `id`, `name`, `location`, `power` in kW, `connector`, and `maintenance`. Maintenance is `null` or an ISO 8601 UTC period.  |
-| `GET /api/energy-mix?startDate=YYYY-MM-DD` | `200` with three UK dates, daily averages and coverage, available half-hour readings, and forecast freshness. `startDate` is today's date in `Europe/London`. |
+| Endpoint                                   | Successful response                                                                                                                                                                                   |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                          | `200` with `{ "status": "ok" }` when PostgreSQL answers a connectivity check. Returns `503` when the check fails.                                                                                     |
+| `GET /api/charging-stations`               | `200` with a JSON array containing `id`, `name`, `location`, `power` in kW, `connector`, and `maintenance`. Maintenance is `null` or an ISO 8601 UTC period.                                          |
+| `GET /api/energy-mix?startDate=YYYY-MM-DD` | `200` with three UK dates, daily averages and coverage, available half-hour readings, and forecast freshness. `startDate` is today's date in `Europe/London`.                                         |
+| `GET /api/charging-windows/optimal`        | `200` with ranked windows for `duration` (1–6 elapsed hours), `startDate`, and exclusive `endDate`. Returns `422 NO_CHARGING_WINDOW` when the selected range lacks enough consecutive forecast slots. |
 
 Errors use `application/problem+json` and include the request ID for correlation with structured logs. The forecast returns `502` for invalid provider responses, `503` when no forecast is available, and `504` after timeouts, if no eligible cache is available. See the [OpenAPI document](./openapi.yaml) and [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457).
 
@@ -45,7 +46,7 @@ curl -fsS http://localhost:3000/api/health
 curl -fsS http://localhost:3000/api/charging-stations
 ```
 
-To verify in the browser, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_DATA_MODE=rest` and `VITE_API_BASE_URL=http://localhost:3000/api`, then run `npm run dev` from `frontend/`. Open `/energy-mix` to see the three days and their forecast coverage. Open `/charging-stations` and confirm that the three seeded stations appear. Availability remains **Not verified** while the reservation schedule is pending.
+To verify in the browser, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_DATA_MODE=rest` and `VITE_API_BASE_URL=http://localhost:3000/api`, then run `npm run dev` from `frontend/`. Open `/energy-mix` to see forecast coverage, or open `/charging-planner` and choose a duration and period. Open `/charging-stations` and confirm that the three seeded stations appear. Availability remains **Not verified** while the reservation schedule is pending.
 
 ## Carbon Intensity forecast
 
@@ -56,6 +57,12 @@ The client checks the response schema and filters out out-of-range, off-grid, an
 One in-memory entry is shared across requests for the current three-day range. Concurrent cache misses share one fetch. After expiration, a failed refresh can serve an eligible same-range entry with `forecast.status: stale`, its original `fetchedAt`, and `ageSeconds`. The cache invalidates when the date range changes, when explicitly cleared by the forecast service, or on server restart. Each process owns its own cache. The TTL is measured from retrieval because the generation endpoint does not publish an exact refresh boundary in its response headers or documentation.
 
 The client retries transient network errors, attempt timeouts, HTTP 429, and HTTP 5xx up to twice. Backoff starts at 250 ms and doubles. `Retry-After` is honoured within the 2-second delay budget. For a longer requested delay, the client returns an error or the cache serves eligible stale data. Schema failures and other HTTP errors skip retries.
+
+## Charging optimizer
+
+The energy mix and optimizer use the same forecast cache. The query accepts tomorrow, the day after tomorrow, or both, with an exclusive `endDate` in `Europe/London`. Optimization uses UTC timestamps and a sliding sum of twice as many half-hour slots as requested hours. Each gap resets the sum. A window may cross midnight or a clock change while still covering the requested elapsed duration.
+
+The highest average clean-energy share ranks first, with ties going to the earliest start. The API also returns up to three ranked, non-overlapping alternatives for the planner, along with coverage for the selected range and forecast freshness. The frontend shows the no-window response as its empty state. Upstream failures retain their separate error responses.
 
 ## Architecture and tests
 
@@ -70,7 +77,7 @@ npm run test:coverage
 npm run build
 ```
 
-The Node test runner covers configuration, Express response contracts, CORS, and sanitized failures. Forecast tests mock upstream HTTP and control the clock to cover filtering, missing and duplicate slots, DST, retries, cache expiration and coalescing, and stale fallback. The coverage report lists modules loaded by those tests.
+The Node test runner covers configuration, Express response contracts, CORS, and sanitized failures. Forecast tests mock upstream HTTP and control the clock to cover filtering, missing and duplicate slots, DST, retries, cache expiration and coalescing, and stale fallback. Optimizer tests cover each duration, ties, date boundaries, gaps, and cache reuse across endpoints. The coverage report lists modules loaded by those tests.
 
 To run the PostgreSQL tests, provision a disposable local database or a dedicated Neon test branch and database. Set `TEST_DATABASE_URL` to its **direct** connection URL in an ignored `backend/.env.test` file or in your shell, then run `npm run test:db`. Use a role that can create schemas in that database. The suite creates and removes a uniquely named test schema and checks real migrations, seed idempotency, constraints, and HTTP responses through the PostgreSQL repository.
 

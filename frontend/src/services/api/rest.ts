@@ -23,12 +23,15 @@ export function createRestServices(baseUrl: string, fetcher?: typeof fetch): Wor
         );
       },
       async findWindows(range, duration, signal) {
-        const windows = readWindows(
-          await request('charging-windows/optimal', {
-            query: { startDate: range.startDay, endDate: range.endDay, duration: String(duration) },
-            signal,
-          }),
-        );
+        const windows = await request('charging-windows/optimal', {
+          query: { startDate: range.startDay, endDate: range.endDay, duration: String(duration) },
+          signal,
+        })
+          .then(readWindows)
+          .catch((error: unknown) => {
+            if (error instanceof ApiError && error.status === 422) return [];
+            throw error;
+          });
         const start = dayStart(range.startDay);
         const end = dayStart(range.endDay);
         if (
@@ -36,7 +39,11 @@ export function createRestServices(baseUrl: string, fetcher?: typeof fetch): Wor
             (window) =>
               instantMs(window.start) < start ||
               instantMs(window.end) > end ||
-              instantMs(window.end) - instantMs(window.start) !== duration * hourMs,
+              instantMs(window.end) - instantMs(window.start) !== duration * hourMs ||
+              (window.duration !== undefined && window.duration !== duration) ||
+              (window.rangeCoverage !== undefined &&
+                (window.rangeCoverage.startDate !== range.startDay ||
+                  window.rangeCoverage.endDate !== range.endDay)),
           )
         )
           throw new ApiError('payload');

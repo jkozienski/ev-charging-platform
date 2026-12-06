@@ -10,6 +10,17 @@ const problems = {
     title: 'Bad Request',
     detail: 'Provide only startDate in YYYY-MM-DD format for the current Europe/London date.',
   },
+  INVALID_CHARGING_WINDOW_QUERY: {
+    status: 400,
+    title: 'Bad Request',
+    detail:
+      'Provide duration from 1 to 6 full hours and startDate and exclusive endDate for tomorrow, the day after tomorrow, or both in Europe/London.',
+  },
+  NO_CHARGING_WINDOW: {
+    status: 422,
+    title: 'Unprocessable Content',
+    detail: 'No consecutive forecast window is available for this duration and date range.',
+  },
   FORECAST_BAD_GATEWAY: {
     status: 502,
     title: 'Bad Gateway',

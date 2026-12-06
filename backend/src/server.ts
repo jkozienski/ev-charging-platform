@@ -6,6 +6,7 @@ import { logJson } from './middleware/logger.ts';
 import { createStationRepository } from './repositories/charging-stations.ts';
 import { checkDatabase } from './repositories/health.ts';
 import { createStationService } from './services/charging-stations.ts';
+import { createChargingWindowService } from './services/charging-windows.ts';
 import { createEnergyMixService } from './services/energy-mix.ts';
 import { createForecastService } from './services/forecast.ts';
 
@@ -24,6 +25,7 @@ function start() {
     checkDatabase: () => checkDatabase(pool),
     listStations: createStationService(createStationRepository(pool)),
     getEnergyMix: createEnergyMixService(forecasts),
+    findChargingWindows: createChargingWindowService(forecasts),
   });
   const server = app.listen(port, () => logJson('info', { event: 'server.listening', port }));
   server.once('error', () => {

@@ -1,3 +1,5 @@
+import type { Duration } from '../../lib/time';
+
 export const sources = [
   'wind',
   'nuclear',
@@ -20,12 +22,20 @@ export interface DayMix {
   clean: number | null;
   reportedIntervals: number;
   expectedIntervals: number;
-  coverage?: {
-    complete: boolean;
-    percent: number;
-    availableRange: { start: string; end: string } | null;
-    hasGaps: boolean;
-  };
+  coverage?: ForecastCoverage;
+}
+
+export interface ForecastCoverage {
+  complete: boolean;
+  percent: number;
+  availableRange: { start: string; end: string } | null;
+  hasGaps: boolean;
+}
+
+export interface ForecastFreshness {
+  status: 'fresh' | 'stale';
+  fetchedAt: string;
+  ageSeconds: number;
 }
 
 export interface EnergyMixReport {
@@ -33,11 +43,7 @@ export interface EnergyMixReport {
   average: GenerationMix | null;
   cleanestDay: string | null;
   intervals: readonly CleanInterval[];
-  forecast?: {
-    status: 'fresh' | 'stale';
-    fetchedAt: string;
-    ageSeconds: number;
-  };
+  forecast?: ForecastFreshness;
 }
 
 export interface CleanInterval {
@@ -49,6 +55,14 @@ export interface ChargingWindow {
   start: string;
   end: string;
   clean: number;
+  duration?: Duration;
+  forecast?: ForecastFreshness;
+  rangeCoverage?: ForecastCoverage & {
+    startDate: string;
+    endDate: string;
+    reportedIntervals: number;
+    expectedIntervals: number;
+  };
 }
 
 export interface ForecastRange {

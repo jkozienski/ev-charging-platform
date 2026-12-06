@@ -41,6 +41,7 @@ export function ChargingPlanner() {
     request.revision,
   );
   const recommended = windows?.[0];
+  const coverage = recommended?.rangeCoverage;
   const scale = makeTimeline(startDay, endDay, 6, format);
   const forecastHours = (dayStart(shiftDay(today, 3)) - dayStart(shiftDay(today, 1))) / hourMs;
 
@@ -98,6 +99,9 @@ export function ChargingPlanner() {
             <span className="planner-result__badge">
               <i className="window-dot window-dot--best" aria-hidden="true" />
               <StatusBadge tone="success">{t('Optimal window')}</StatusBadge>
+              {recommended.forecast?.status === 'stale' && (
+                <StatusBadge tone="warning">{t('Stale forecast')}</StatusBadge>
+              )}
             </span>
             <dl>
               <div>
@@ -110,7 +114,7 @@ export function ChargingPlanner() {
               </div>
               <div>
                 <dt>{t('Duration')}</dt>
-                <dd>{formatDuration(request.duration)}</dd>
+                <dd>{formatDuration(recommended.duration ?? request.duration)}</dd>
               </div>
               <div>
                 <dt>{t('Average clean energy')}</dt>
@@ -134,6 +138,15 @@ export function ChargingPlanner() {
         </p>
       ) : (
         <LoadingPanel />
+      )}
+
+      {coverage && !coverage.complete && (
+        <p className="metadata">
+          {t('Selected period has {reported} of {expected} forecast intervals.', {
+            reported: coverage.reportedIntervals,
+            expected: coverage.expectedIntervals,
+          })}
+        </p>
       )}
 
       {recommended && (

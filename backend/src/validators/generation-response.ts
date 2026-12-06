@@ -2,7 +2,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { ForecastSourceError } from '../errors/forecast-error.ts';
 import { fuels } from '../types/forecast.ts';
 import type { ForecastInterval, ForecastRange, Fuel, GenerationMix } from '../types/forecast.ts';
-import { halfHourMs } from '../utils/london-time.ts';
+import { isForecastSlot, uniqueForecastSlots } from '../utils/forecast-intervals.ts';
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -48,24 +48,11 @@ function readMix(value: unknown): GenerationMix {
 
 export function normalizeGeneration(value: unknown, range: ForecastRange): ForecastInterval[] {
   if (!record(value) || !Array.isArray(value.data)) invalid();
-  const slots = new Map<number, ForecastInterval | null>();
+  const slots: ForecastInterval[] = [];
   for (const row of value.data as unknown[]) {
     if (!record(row)) invalid();
-    const start = timestamp(row.from);
-    const end = timestamp(row.to);
-    if (
-      start < range.start ||
-      end > range.end ||
-      end - start !== halfHourMs ||
-      start % halfHourMs !== 0
-    )
-      continue;
-
-    const mix = readMix(row.generationmix);
-    const existing = slots.get(start);
-    if (existing === undefined) slots.set(start, { start, end, mix });
-    else if (existing && fuels.some((fuel) => existing.mix[fuel] !== mix[fuel]))
-      slots.set(start, null);
+    const slot = { start: timestamp(row.from), end: timestamp(row.to) };
+    if (isForecastSlot(slot, range)) slots.push({ ...slot, mix: readMix(row.generationmix) });
   }
-  return [...slots.values()].filter((slot) => slot !== null).sort((a, b) => a.start - b.start);
+  return uniqueForecastSlots(slots);
 }

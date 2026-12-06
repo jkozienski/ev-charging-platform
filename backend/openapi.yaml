@@ -69,6 +69,59 @@ paths:
           $ref: '#/components/responses/Problem'
         '504':
           $ref: '#/components/responses/Problem'
+  /charging-windows/optimal:
+    get:
+      summary: Find the cleanest consecutive charging window in the selected forecast period
+      parameters:
+        - in: query
+          name: startDate
+          required: true
+          description: Tomorrow or the day after tomorrow in Europe/London.
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: endDate
+          required: true
+          description: Exclusive London date after the selected day or days.
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: duration
+          required: true
+          description: Charging duration in elapsed hours.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 6
+      responses:
+        '200':
+          description: The best window first, followed by up to three non-overlapping alternatives.
+          content:
+            application/json:
+              schema:
+                type: array
+                minItems: 1
+                maxItems: 4
+                items:
+                  $ref: '#/components/schemas/ChargingWindow'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '422':
+          description: No consecutive forecast slots support the requested charging duration and dates.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '504':
+          $ref: '#/components/responses/Problem'
 components:
   schemas:
     EnergyMixReport:
@@ -100,18 +153,20 @@ components:
               clean:
                 $ref: '#/components/schemas/Percentage'
         forecast:
-          type: object
-          required: [status, fetchedAt, ageSeconds]
-          properties:
-            status:
-              enum: [fresh, stale]
-            fetchedAt:
-              description: UTC timestamp of the last successful retrieval for this date range.
-              type: string
-              format: date-time
-            ageSeconds:
-              type: integer
-              minimum: 0
+          $ref: '#/components/schemas/ForecastFreshness'
+    ForecastFreshness:
+      type: object
+      required: [status, fetchedAt, ageSeconds]
+      properties:
+        status:
+          enum: [fresh, stale]
+        fetchedAt:
+          description: UTC timestamp of the last successful retrieval for this date range.
+          type: string
+          format: date-time
+        ageSeconds:
+          type: integer
+          minimum: 0
     DayMix:
       type: object
       required: [day, mix, clean, reportedIntervals, expectedIntervals, coverage]
@@ -129,27 +184,31 @@ components:
         expectedIntervals:
           enum: [46, 48, 50]
         coverage:
-          type: object
-          required: [complete, percent, availableRange, hasGaps]
+          $ref: '#/components/schemas/ForecastCoverage'
+    ForecastCoverage:
+      type: object
+      required: [complete, percent, availableRange, hasGaps]
+      properties:
+        complete:
+          type: boolean
+        percent:
+          type: number
+          minimum: 0
+          maximum: 100
+        availableRange:
+          description: First start and last end. The range can contain gaps.
+          type: [object, 'null']
+          required: [start, end]
           properties:
-            complete:
-              type: boolean
-            percent:
-              $ref: '#/components/schemas/Percentage'
-            availableRange:
-              description: First start and last end. The range can contain gaps.
-              type: [object, 'null']
-              required: [start, end]
-              properties:
-                start:
-                  type: string
-                  format: date-time
-                end:
-                  type: string
-                  format: date-time
-            hasGaps:
-              description: True when one or more slots between the first and last available intervals are missing.
-              type: boolean
+            start:
+              type: string
+              format: date-time
+            end:
+              type: string
+              format: date-time
+        hasGaps:
+          description: True when one or more slots between the first and last available intervals are missing.
+          type: boolean
     GenerationMix:
       type: [object, 'null']
       required: [wind, nuclear, solar, hydro, biomass, gas, coal, imports, other]
@@ -161,6 +220,47 @@ components:
       type: [number, 'null']
       minimum: 0
       maximum: 100
+    ChargingWindow:
+      type: object
+      required: [start, end, duration, clean, forecast, rangeCoverage]
+      properties:
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        duration:
+          description: Duration in elapsed hours.
+          type: integer
+          minimum: 1
+          maximum: 6
+        clean:
+          description: Average clean-energy percentage across the selected half-hour intervals.
+          type: number
+          minimum: 0
+          maximum: 100
+        forecast:
+          $ref: '#/components/schemas/ForecastFreshness'
+        rangeCoverage:
+          description: Coverage of the requested London date range.
+          allOf:
+            - $ref: '#/components/schemas/ForecastCoverage'
+            - type: object
+              required: [startDate, endDate, reportedIntervals, expectedIntervals]
+              properties:
+                startDate:
+                  type: string
+                  format: date
+                endDate:
+                  type: string
+                  format: date
+                reportedIntervals:
+                  type: integer
+                  minimum: 2
+                expectedIntervals:
+                  type: integer
+                  enum: [46, 48, 50, 94, 96, 98]
     ChargingStation:
       type: object
       required: [id, name, location, power, connector, maintenance]
@@ -209,6 +309,8 @@ components:
             - DATABASE_UNAVAILABLE
             - INTERNAL_ERROR
             - INVALID_FORECAST_DATE
+            - INVALID_CHARGING_WINDOW_QUERY
+            - NO_CHARGING_WINDOW
             - FORECAST_BAD_GATEWAY
             - FORECAST_UNAVAILABLE
             - FORECAST_TIMEOUT

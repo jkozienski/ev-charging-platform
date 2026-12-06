@@ -1,4 +1,8 @@
 import type { ErrorRequestHandler } from 'express';
+import {
+  InvalidChargingWindowQueryError,
+  NoChargingWindowError,
+} from '../errors/charging-window-error.ts';
 import { DatabaseUnavailableError } from '../errors/database-error.ts';
 import { ForecastSourceError, InvalidForecastDateError } from '../errors/forecast-error.ts';
 import { HttpError } from '../errors/http-error.ts';
@@ -19,6 +23,9 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
 
     let response: HttpError;
     if (error instanceof HttpError) response = error;
+    else if (error instanceof InvalidChargingWindowQueryError)
+      response = new HttpError('INVALID_CHARGING_WINDOW_QUERY');
+    else if (error instanceof NoChargingWindowError) response = new HttpError('NO_CHARGING_WINDOW');
     else if (error instanceof InvalidForecastDateError)
       response = new HttpError('INVALID_FORECAST_DATE');
     else if (error instanceof ForecastSourceError)

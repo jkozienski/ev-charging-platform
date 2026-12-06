@@ -92,7 +92,20 @@ function interval(value: unknown): value is CleanInterval {
   return record(value) && timestamp(value.start) && nullable(percentage)(value.clean);
 }
 function chargingWindow(value: unknown): value is ChargingWindow {
-  return record(value) && period(value) && percentage(value.clean);
+  if (!record(value) || !period(value) || !percentage(value.clean)) return false;
+  const { duration, forecast: freshness, rangeCoverage } = value;
+  return (
+    (duration === undefined || (typeof duration === 'number' && isDuration(duration))) &&
+    (freshness === undefined || forecast(freshness)) &&
+    (rangeCoverage === undefined ||
+      (record(rangeCoverage) &&
+        date(rangeCoverage.startDate) &&
+        date(rangeCoverage.endDate) &&
+        count(rangeCoverage.reportedIntervals) &&
+        count(rangeCoverage.expectedIntervals) &&
+        rangeCoverage.reportedIntervals <= rangeCoverage.expectedIntervals &&
+        coverage(rangeCoverage)))
+  );
 }
 function station(value: unknown): value is Station {
   return (
