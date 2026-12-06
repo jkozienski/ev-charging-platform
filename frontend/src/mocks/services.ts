@@ -1,4 +1,4 @@
-import { overlaps, reservationStatus } from '../features/reservations/models';
+import { availabilityForPeriod, reservationStatus } from '../features/reservations/models';
 import type { BookingRequest, Reservation, Schedule } from '../features/reservations/models';
 import { endOfBooking, instantMs, isDuration, localFields } from '../lib/time';
 import { ReservationError } from '../services/contracts';
@@ -35,19 +35,13 @@ export function createMockServices(clock: () => number = Date.now) {
       throw new ReservationError('invalid', 'Choose a start time in the future.');
 
     const end = endOfBooking(request.start, request.duration);
-    const period = { start: request.start, end };
-    const clean = estimateMockClean(firstDay(), period.start, period.end);
-
-    if (station.maintenance && overlaps(station.maintenance, period)) {
-      return { availability: 'unavailable', clean };
-    }
-    const occupied = schedule.reservations.some(
-      (reservation) =>
-        reservation.stationId === station.id &&
-        !reservation.cancelled &&
-        overlaps(reservation, period),
-    );
-    return { availability: occupied ? 'occupied' : 'available', clean };
+    return {
+      availability: availabilityForPeriod(station, schedule.reservations, {
+        start: request.start,
+        end,
+      }),
+      clean: estimateMockClean(firstDay(), request.start, end),
+    };
   }
 
   function save(

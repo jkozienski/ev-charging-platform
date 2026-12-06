@@ -14,8 +14,11 @@ import {
 } from '../../components/ui/Timeline';
 import { dayStart, durations, hourMs, localFields, shiftDay, timeZone } from '../../lib/time';
 import type { Duration } from '../../lib/time';
+import { rankChargingWindows } from '../energy/charging-windows';
+import { useEnergy } from '../energy/EnergyProvider';
 import type { ChargingWindow } from '../energy/models';
 import { useChargingWindows } from '../energy/useChargingWindows';
+import { availabilityForPeriod } from '../reservations/models';
 import { useReservations } from '../reservations/useReservations';
 import './planner.css';
 
@@ -26,12 +29,21 @@ export function ChargingPlanner() {
     value,
     label: t('{hours}h', { hours: value }),
   }));
-  const { now, openBooking } = useReservations();
+  const {
+    now,
+    schedule,
+    refreshing,
+    error: scheduleError,
+    retry: refreshSchedule,
+    openBooking,
+  } = useReservations();
+  const { report, error: forecastError, retry: retryForecast } = useEnergy();
   const today = localFields(now).date;
   const [duration, setDuration] = useState<Duration>(3);
   const [scope, setScope] = useState('both');
   const [alternatives, setAlternatives] = useState(true);
   const [request, setRequest] = useState({ duration: 3 as Duration, scope: 'both', revision: 0 });
+  const [searchedRange, setSearchedRange] = useState<string>();
   const startDay = shiftDay(today, request.scope === 'day-after' ? 2 : 1);
   const endDay = shiftDay(today, request.scope === 'tomorrow' ? 2 : 3);
   const { data: windows, error } = useChargingWindows(
@@ -40,13 +52,57 @@ export function ChargingPlanner() {
     request.duration,
     request.revision,
   );
-  const recommended = windows?.[0];
+  const availableSchedule = refreshing || scheduleError ? undefined : schedule;
+  const countAvailable = (window: ChargingWindow) => {
+    if (!availableSchedule) return;
+    return availableSchedule.stations.filter(
+      (station) =>
+        availabilityForPeriod(station, availableSchedule.reservations, window) === 'available',
+    ).length;
+  };
+  const options = windows?.map((window) => ({ window, available: countAvailable(window) })) ?? [];
+  const [cleanest, ...otherOptions] = options;
+  const recommended = cleanest?.window;
+  const listedAlternative = otherOptions.find(
+    ({ available }) => available !== undefined && available > 0,
+  );
+  const allListedOccupied = cleanest?.available === 0 && !listedAlternative;
+  const rangeKey = `${startDay}/${endDay}/${request.duration}/${request.revision}`;
+  const searched = allListedOccupied && searchedRange === rangeKey;
+  const extraWindow =
+    searched && availableSchedule && report
+      ? rankChargingWindows(report.intervals, { startDay, endDay }, request.duration).find(
+          (window) => (countAvailable(window) ?? 0) > 0,
+        )
+      : undefined;
+  const extraOption = extraWindow && {
+    window: extraWindow,
+    available: countAvailable(extraWindow),
+  };
+  const alternative = cleanest?.available === 0 ? (listedAlternative ?? extraOption) : undefined;
+  const timelineOptions = alternatives
+    ? [...options, ...(extraOption ? [extraOption] : [])]
+    : options.slice(0, 1);
   const coverage = recommended?.rangeCoverage;
   const scale = makeTimeline(startDay, endDay, 6, format);
   const forecastHours = (dayStart(shiftDay(today, 3)) - dayStart(shiftDay(today, 1))) / hourMs;
 
   function reserve(window: ChargingWindow) {
     openBooking({ start: window.start, duration: window.duration ?? request.duration });
+  }
+
+  function availabilityBadge(available: number | undefined, summary = false) {
+    if (available === undefined) {
+      return <StatusBadge>{t(scheduleError ? 'Not verified' : 'Checking…')}</StatusBadge>;
+    }
+    const label =
+      available === 0 && summary
+        ? t('No free chargers')
+        : t('{count}/{total} free', {
+            count: available,
+            total: availableSchedule?.stations.length ?? 0,
+          });
+    return <StatusBadge tone={available === 0 ? 'warning' : 'success'}>{label}</StatusBadge>;
   }
 
   return (
@@ -56,6 +112,7 @@ export function ChargingPlanner() {
         className="workspace-toolbar"
         onSubmit={(event) => {
           event.preventDefault();
+          refreshSchedule();
           setRequest((previous) => ({ duration, scope, revision: previous.revision + 1 }));
         }}
       >
@@ -98,7 +155,8 @@ export function ChargingPlanner() {
           <div className="planner-result__fields">
             <span className="planner-result__badge">
               <i className="window-dot window-dot--best" aria-hidden="true" />
-              <StatusBadge tone="success">{t('Optimal window')}</StatusBadge>
+              <StatusBadge tone="info">{t('Cleanest window')}</StatusBadge>
+              {availabilityBadge(cleanest?.available, true)}
               {recommended.forecast?.status === 'stale' && (
                 <StatusBadge tone="warning">{t('Stale forecast')}</StatusBadge>
               )}
@@ -122,9 +180,57 @@ export function ChargingPlanner() {
               </div>
             </dl>
           </div>
-          <Button variant="primary" onClick={() => reserve(recommended)}>
-            {t('Reserve charger')}
-          </Button>
+          {alternative ? (
+            <div className="planner-result__alternative">
+              <div>
+                <strong>{t('Best available alternative')}</strong>
+                <p className="metadata">
+                  {formatPeriod(alternative.window.start, alternative.window.end)} ·{' '}
+                  {formatPercent(alternative.window.clean)}
+                </p>
+              </div>
+              {availabilityBadge(alternative.available)}
+              <Button variant="primary" onClick={() => reserve(alternative.window)}>
+                {t('Reserve alternative')}
+              </Button>
+            </div>
+          ) : cleanest?.available ? (
+            <Button variant="primary" onClick={() => reserve(recommended)}>
+              {t('Reserve charger')}
+            </Button>
+          ) : null}
+          {allListedOccupied && !extraOption && (
+            <div className="planner-result__alternative">
+              {searched && forecastError ? (
+                <DataError
+                  error={forecastError}
+                  fallback="Could not load the energy forecast."
+                  retry={retryForecast}
+                />
+              ) : (
+                <p className="metadata" role="status">
+                  {t(
+                    !searched
+                      ? 'No free chargers in the listed windows.'
+                      : report
+                        ? 'No available charging window in the selected forecast.'
+                        : 'Searching the forecast…',
+                  )}
+                </p>
+              )}
+              {!searched && (
+                <Button
+                  onClick={() => {
+                    setSearchedRange(rangeKey);
+                    refreshSchedule();
+                    if (forecastError) retryForecast();
+                  }}
+                >
+                  {t('Find another available window')}
+                </Button>
+              )}
+            </div>
+          )}
         </section>
       ) : error ? (
         <DataError
@@ -157,12 +263,15 @@ export function ChargingPlanner() {
                 <span>{t('Window option')}</span>
                 <span>{t('Period')}</span>
                 <span className="numeric">{t('Clean %')}</span>
-                <span className="numeric">{t('Status')}</span>
+                <span className="numeric">{t('Availability')}</span>
               </div>
             </TimelineHeader>
-            {(alternatives ? windows : [recommended])?.map((window, index) => {
+            {timelineOptions.map(({ window, available }, index) => {
               const period = formatPeriod(window.start, window.end);
-              const reserveLabel = t('Reserve window: {period}', { period });
+              const label = t(
+                available === 0 ? 'Unavailable window: {period}' : 'Reserve window: {period}',
+                { period },
+              );
               return (
                 <div className="timeline-row" key={window.start}>
                   <div className="timeline-cell">
@@ -173,20 +282,18 @@ export function ChargingPlanner() {
                           aria-hidden="true"
                         />
                         {index === 0
-                          ? t('Recommended window')
-                          : t('Alternative window {number}', {
-                              number: String(index).padStart(2, '0'),
-                            })}
+                          ? t('Cleanest window')
+                          : window === alternative?.window
+                            ? t('Best available alternative')
+                            : t('Alternative window {number}', {
+                                number: String(index).padStart(2, '0'),
+                              })}
                       </span>
                       <span className="metadata">{period}</span>
                       <span className={`numeric ${index === 0 ? 'clean-value' : ''}`.trim()}>
                         {formatPercent(window.clean)}
                       </span>
-                      <span className="numeric">
-                        <StatusBadge tone={index === 0 ? 'success' : 'info'}>
-                          {t(index === 0 ? 'OPT' : 'ALT')}
-                        </StatusBadge>
-                      </span>
+                      <span className="numeric">{availabilityBadge(available)}</span>
                     </div>
                   </div>
                   <TimelineTrack scale={scale}>
@@ -194,13 +301,16 @@ export function ChargingPlanner() {
                       type="button"
                       className={`timeline-bar ${index === 0 ? 'timeline-bar--best' : 'timeline-bar--alternate'}`}
                       style={timelineSpan(scale, window)}
-                      title={reserveLabel}
-                      aria-label={reserveLabel}
+                      title={label}
+                      aria-label={label}
                       aria-haspopup="dialog"
+                      disabled={!available}
                       onClick={() => reserve(window)}
                     >
-                      {formatTime(window.start).replace(/:00$/, '')}–<wbr />
-                      {formatTime(window.end).replace(/:00$/, '')}
+                      <span className="planner-timeline__bar-label" aria-hidden="true">
+                        {formatTime(window.start).replace(/:00$/, '')}–<wbr />
+                        {formatTime(window.end).replace(/:00$/, '')}
+                      </span>
                     </button>
                   </TimelineTrack>
                 </div>

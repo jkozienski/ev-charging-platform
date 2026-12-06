@@ -49,6 +49,22 @@ export function contains(period: Period, ms: number) {
   return instantMs(period.start) <= ms && ms < instantMs(period.end);
 }
 
+export function availabilityForPeriod(
+  station: Station,
+  reservations: readonly Reservation[],
+  period: Period,
+): Availability {
+  if (station.maintenance && overlaps(station.maintenance, period)) return 'unavailable';
+  return reservations.some(
+    (reservation) =>
+      reservation.stationId === station.id &&
+      !reservation.cancelled &&
+      overlaps(reservation, period),
+  )
+    ? 'occupied'
+    : 'available';
+}
+
 export function availabilityNow(
   station: Station,
   reservations: readonly Reservation[],

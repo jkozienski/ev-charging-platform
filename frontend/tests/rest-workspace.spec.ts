@@ -357,6 +357,113 @@ test('REST planner reloads a shorter duration and opens the selected timeline wi
   await expect(dialog.getByText('06 Dec 2026, 11:00', { exact: true })).toBeVisible();
 });
 
+test('REST planner recommends available alternatives and keeps one-hour bars proportional', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(now);
+  const optimal = { start: '2026-12-05T22:30:00Z', end: '2026-12-05T23:30:00Z', clean: 98 };
+  const alternate = { start: '2026-12-05T20:30:00Z', end: '2026-12-05T21:30:00Z', clean: 80 };
+  const [first, second] = makeSchedule(now.valueOf()).stations;
+  const stations = [
+    { ...first, maintenance: null },
+    { ...second, maintenance: { start: optimal.start, end: optimal.end } },
+  ];
+  const adjacent = {
+    id: 'RES-ADJACENT',
+    stationId: 'EV-001',
+    start: '2026-12-05T19:30:00Z',
+    end: alternate.start,
+  };
+  const cancelled = { id: 'RES-CANCELLED', stationId: 'EV-002', ...alternate };
+  let alsoBlockAlternate = false;
+
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      const { pathname, searchParams } = new URL(route.request().url());
+      if (pathname === '/api/charging-stations') return route.fulfill({ json: stations });
+      if (pathname === '/api/charging-windows/optimal') {
+        return route.fulfill({
+          json: searchParams.get('duration') === '1' ? [optimal, alternate] : [],
+        });
+      }
+      if (pathname === '/api/energy-mix') {
+        return route.fulfill({
+          json: {
+            ...getMockMix('2026-12-04'),
+            intervals: [
+              { start: '2026-12-05T17:00:00Z', clean: 70 },
+              { start: '2026-12-05T17:30:00Z', clean: 72 },
+            ],
+          },
+        });
+      }
+      if (pathname === '/api/reservations') {
+        const defaults = { owner: 'other', duration: 1, clean: null, cancelled: false };
+        return route.fulfill({
+          json: [
+            { ...defaults, ...adjacent },
+            { ...defaults, ...cancelled, clean: null, cancelled: true, owner: 'self' },
+            {
+              ...defaults,
+              id: 'RES-PARTIAL',
+              stationId: 'EV-001',
+              start: '2026-12-05T22:00:00Z',
+              end: '2026-12-05T23:00:00Z',
+            },
+            ...(alsoBlockAlternate
+              ? ['EV-001', 'EV-002'].map((stationId) => ({
+                  ...defaults,
+                  ...alternate,
+                  id: `RES-BLOCK-${stationId}`,
+                  stationId,
+                  clean: null,
+                }))
+              : []),
+          ],
+        });
+      }
+      return commonResponse(route);
+    },
+  );
+  await page.goto(restUrl('/charging-planner'));
+  await page.getByRole('button', { name: '1h', exact: true }).click();
+  const findOptimal = page.getByRole('button', { name: 'Find optimal window' });
+  await findOptimal.click();
+  const result = page.getByRole('region', { name: 'Recommended charging window' });
+  await expect(result.getByText('No free chargers')).toBeVisible();
+  await expect(result.getByText('2/2 free')).toBeVisible();
+  const occupiedBar = page.getByRole('button', {
+    name: 'Unavailable window: 05 Dec, 22:30 – 23:30',
+  });
+  await expect(occupiedBar).toBeDisabled();
+  await expect(occupiedBar.locator('.planner-timeline__bar-label')).toBeHidden();
+  const proportionalWidth = await occupiedBar.evaluate(
+    (element) =>
+      element.getBoundingClientRect().width / element.parentElement!.getBoundingClientRect().width,
+  );
+  expect(proportionalWidth).toBeCloseTo(1 / 48, 3);
+
+  const reserveAlternative = result.getByRole('button', { name: 'Reserve alternative' });
+  await reserveAlternative.click();
+  const dialog = page.getByRole('dialog', { name: 'Create reservation' });
+  await expect(dialog.getByLabel('Start time', { exact: true })).toHaveValue('20:30');
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  alsoBlockAlternate = true;
+  await findOptimal.click();
+  await expect(result.getByText('No free chargers in the listed windows.')).toBeVisible();
+  await result.getByRole('button', { name: 'Find another available window' }).click();
+  await expect(result.getByText(/17:00 – 18:00 · 71.0%/)).toBeVisible();
+  await reserveAlternative.click();
+  await expect(dialog.getByLabel('Start time', { exact: true })).toHaveValue('17:00');
+  await expect(dialog.getByRole('button', { name: '1h', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+});
+
 test('REST board keeps the duration badge inside the card with reservation details open', async ({
   page,
 }) => {

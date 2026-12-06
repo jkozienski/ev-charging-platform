@@ -1,3 +1,4 @@
+import { rankChargingWindows } from '../features/energy/charging-windows';
 import { cleanShare, sources } from '../features/energy/models';
 import type {
   ChargingWindow,
@@ -6,15 +7,8 @@ import type {
   ForecastRange,
   GenerationMix,
 } from '../features/energy/models';
-import {
-  dayStart,
-  halfHourMs,
-  hourMs,
-  instantMs,
-  isoInstant,
-  localFields,
-  shiftDay,
-} from '../lib/time';
+import { overlaps } from '../features/reservations/models';
+import { dayStart, halfHourMs, instantMs, isoInstant, localFields, shiftDay } from '../lib/time';
 import type { Duration } from '../lib/time';
 
 interface Interval {
@@ -93,6 +87,15 @@ function averageMix(intervals: readonly GenerationMix[]): GenerationMix | null {
   return total;
 }
 
+function cleanIntervals(forecast: ReturnType<typeof buildForecast>) {
+  return forecast.flatMap(({ intervals }) =>
+    intervals.map(({ start, mix }) => ({
+      start: isoInstant(start),
+      clean: mix ? cleanShare(mix) : null,
+    })),
+  );
+}
+
 export function getMockMix(firstDay: string): EnergyMixReport {
   const forecast = buildForecast(firstDay);
   const reported = forecast.flatMap(({ intervals }) =>
@@ -118,12 +121,7 @@ export function getMockMix(firstDay: string): EnergyMixReport {
     days,
     average: averageMix(reported),
     cleanestDay: cleanest?.day ?? null,
-    intervals: forecast.flatMap(({ intervals }) =>
-      intervals.map(({ start, mix }) => ({
-        start: isoInstant(start),
-        clean: mix ? cleanShare(mix) : null,
-      })),
-    ),
+    intervals: cleanIntervals(forecast),
   };
 }
 
@@ -153,26 +151,15 @@ export function findMockWindows(
   range: ForecastRange,
   duration: Duration,
 ): ChargingWindow[] {
-  const start = dayStart(range.startDay);
-  const end = dayStart(range.endDay);
-  const intervals = buildForecast(firstDay).flatMap((day) => day.intervals);
-  const possible = intervals.flatMap((interval) => {
-    const finish = interval.start + duration * hourMs;
-    if (interval.start < start || finish > end) return [];
-    const clean = averageClean(intervals, interval.start, finish);
-    return clean === null ? [] : [{ start: interval.start, end: finish, clean }];
-  });
-
-  possible.sort((a, b) => b.clean - a.clean || a.start - b.start);
-  const chosen: typeof possible = [];
-  for (const window of possible) {
-    if (chosen.some((other) => other.start < window.end && window.start < other.end)) continue;
+  const chosen: ChargingWindow[] = [];
+  for (const window of rankChargingWindows(
+    cleanIntervals(buildForecast(firstDay)),
+    range,
+    duration,
+  )) {
+    if (chosen.some((other) => overlaps(other, window))) continue;
     chosen.push(window);
     if (chosen.length === 4) break;
   }
-  return chosen.map((window) => ({
-    start: isoInstant(window.start),
-    end: isoInstant(window.end),
-    clean: window.clean,
-  }));
+  return chosen;
 }
