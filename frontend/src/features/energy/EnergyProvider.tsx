@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useRequest } from '../../hooks/useRequest';
-import { localFields } from '../../lib/time';
+import { instantMs, localFields } from '../../lib/time';
 import { workspaceServices } from '../../services/workspace';
 import { useReservations } from '../reservations/useReservations';
 import type { EnergyMixReport } from './models';
@@ -16,6 +16,10 @@ interface EnergyState {
 
 const EnergyContext = createContext<EnergyState | null>(null);
 
+function retrievalTime(report: EnergyMixReport) {
+  return report.forecast ? instantMs(report.forecast.fetchedAt) : Date.now();
+}
+
 export function EnergyProvider({ children }: { children: ReactNode }) {
   const { now } = useReservations();
   const firstDay = localFields(now).date;
@@ -24,7 +28,7 @@ export function EnergyProvider({ children }: { children: ReactNode }) {
     (signal: AbortSignal) => workspaceServices.forecasts.getMix(firstDay, signal),
     [firstDay],
   );
-  const { data: report, error, lastSuccessAt } = useRequest(load, revision);
+  const { data: report, error, lastSuccessAt } = useRequest(load, revision, retrievalTime);
   return (
     <EnergyContext.Provider
       value={{

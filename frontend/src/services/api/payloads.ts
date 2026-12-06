@@ -59,6 +59,23 @@ function period(value: unknown): value is Period {
 function mix(value: unknown): value is GenerationMix {
   return record(value) && sources.every((source) => percentage(value[source]));
 }
+function coverage(value: unknown): value is NonNullable<DayMix['coverage']> {
+  return (
+    record(value) &&
+    typeof value.complete === 'boolean' &&
+    percentage(value.percent) &&
+    nullable(period)(value.availableRange) &&
+    typeof value.hasGaps === 'boolean'
+  );
+}
+function forecast(value: unknown): value is NonNullable<EnergyMixReport['forecast']> {
+  return (
+    record(value) &&
+    (value.status === 'fresh' || value.status === 'stale') &&
+    timestamp(value.fetchedAt) &&
+    count(value.ageSeconds)
+  );
+}
 function daily(value: unknown): value is DayMix {
   return (
     record(value) &&
@@ -67,7 +84,8 @@ function daily(value: unknown): value is DayMix {
     nullable(percentage)(value.clean) &&
     count(value.reportedIntervals) &&
     count(value.expectedIntervals) &&
-    value.reportedIntervals <= value.expectedIntervals
+    value.reportedIntervals <= value.expectedIntervals &&
+    (value.coverage === undefined || coverage(value.coverage))
   );
 }
 function interval(value: unknown): value is CleanInterval {
@@ -108,7 +126,8 @@ export function readSnapshot(value: unknown): EnergyMixReport {
     !list(value.days, daily) ||
     !nullable(mix)(value.average) ||
     !nullable(date)(value.cleanestDay) ||
-    !list(value.intervals, interval)
+    !list(value.intervals, interval) ||
+    (value.forecast !== undefined && !forecast(value.forecast))
   )
     throw new ApiError('payload');
   return {
@@ -116,6 +135,7 @@ export function readSnapshot(value: unknown): EnergyMixReport {
     average: value.average,
     cleanestDay: value.cleanestDay,
     intervals: [...value.intervals].sort((a, b) => instantMs(a.start) - instantMs(b.start)),
+    forecast: value.forecast,
   };
 }
 export function readWindows(value: unknown) {

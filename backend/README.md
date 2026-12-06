@@ -1,6 +1,6 @@
 # EV Charging Planner backend
 
-The Express API is a separate Node.js application with strict TypeScript and PostgreSQL. Stage 4 serves database readiness and the charging station list. Use Node.js 24 or later and npm.
+The Express API is a separate Node.js application with strict TypeScript and PostgreSQL. It serves database readiness, charging stations, and the Great Britain energy mix. Use Node.js 24 or later and npm.
 
 ## Set up Neon and run the API
 
@@ -17,31 +17,45 @@ npm run dev
 
 The migration tracks applied SQL files in `public.schema_migrations` and uses a PostgreSQL advisory lock and a transaction. The seed inserts three example UK stations and preserves any existing rows with the same IDs. Both commands use `DATABASE_URL_DIRECT`. The backend connects through `DATABASE_URL` with a five-connection pool and bounded connection and query waits. A local PostgreSQL database can use the same local connection URL for both variables. [Neon pooling](https://neon.com/docs/connect/connection-pooling) · [node-pg-migrate](https://github.com/salsita/node-pg-migrate)
 
-| Variable              | Purpose                                                                                                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`        | Required by the API. Use the pooled connection string for Neon.                                                                                                                 |
-| `DATABASE_URL_DIRECT` | Required by migrations and seeding. Use the direct connection string for Neon.                                                                                                  |
-| `PORT`                | HTTP port. Defaults to `3000`.                                                                                                                                                  |
-| `NODE_ENV`            | `development`, `test`, or `production`. Defaults to `development`.                                                                                                              |
-| `CORS_ORIGINS`        | Comma-separated frontend origins such as `http://localhost:5173`. Development and test default to port 5173 on `localhost` and `127.0.0.1`. Set explicit origins in production. |
+| Variable                         | Purpose                                                                                                                                                                         |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                   | Required by the API. Use the pooled connection string for Neon.                                                                                                                 |
+| `DATABASE_URL_DIRECT`            | Required by migrations and seeding. Use the direct connection string for Neon.                                                                                                  |
+| `PORT`                           | HTTP port. Defaults to `3000`.                                                                                                                                                  |
+| `NODE_ENV`                       | `development`, `test`, or `production`. Defaults to `development`.                                                                                                              |
+| `CORS_ORIGINS`                   | Comma-separated frontend origins such as `http://localhost:5173`. Development and test default to port 5173 on `localhost` and `127.0.0.1`. Set explicit origins in production. |
+| `CARBON_INTENSITY_TIMEOUT_MS`    | Timeout per upstream attempt, including the response body. Defaults to `5000`.                                                                                                  |
+| `FORECAST_CACHE_TTL_SECONDS`     | Fresh cache lifetime after a successful retrieval. Defaults to `1800`.                                                                                                          |
+| `FORECAST_CACHE_MAX_AGE_SECONDS` | Maximum age for stale fallback. Defaults to `7200`. Set it equal to the TTL to disable stale fallback.                                                                          |
 
 Use the exact browser origin in `CORS_ORIGINS`, including the port when it is non-default. Run `npm run build` followed by `npm start` to start the compiled API.
 
 ## API and verification
 
-| Endpoint                     | Successful response                                                                                                                                          |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/health`            | `200` with `{ "status": "ok" }` when PostgreSQL answers a connectivity check. Returns `503` when the check fails.                                            |
-| `GET /api/charging-stations` | `200` with a JSON array containing `id`, `name`, `location`, `power` in kW, `connector`, and `maintenance`. Maintenance is `null` or an ISO 8601 UTC period. |
+| Endpoint                                   | Successful response                                                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/health`                          | `200` with `{ "status": "ok" }` when PostgreSQL answers a connectivity check. Returns `503` when the check fails.                                             |
+| `GET /api/charging-stations`               | `200` with a JSON array containing `id`, `name`, `location`, `power` in kW, `connector`, and `maintenance`. Maintenance is `null` or an ISO 8601 UTC period.  |
+| `GET /api/energy-mix?startDate=YYYY-MM-DD` | `200` with three UK dates, daily averages and coverage, available half-hour readings, and forecast freshness. `startDate` is today's date in `Europe/London`. |
 
-Both endpoints accept requests without query parameters. Errors use `application/problem+json` and include the request ID for correlation with structured logs. See the [OpenAPI document](./openapi.yaml) and [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457).
+Errors use `application/problem+json` and include the request ID for correlation with structured logs. The forecast returns `502` for invalid provider responses, `503` when no forecast is available, and `504` after timeouts, if no eligible cache is available. See the [OpenAPI document](./openapi.yaml) and [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457).
 
 ```sh
 curl -fsS http://localhost:3000/api/health
 curl -fsS http://localhost:3000/api/charging-stations
 ```
 
-To verify in the browser, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_DATA_MODE=rest` and `VITE_API_BASE_URL=http://localhost:3000/api`, then run `npm run dev` from `frontend/`. Open `/charging-stations` and confirm that `EV-001`, `EV-002`, and `EV-003` appear. During Stage 4, the page displays the stations with **Not verified** availability because the reservation schedule is still pending. Energy and reservation endpoints arrive in later stages.
+To verify in the browser, copy `frontend/.env.example` to `frontend/.env.local`, set `VITE_DATA_MODE=rest` and `VITE_API_BASE_URL=http://localhost:3000/api`, then run `npm run dev` from `frontend/`. Open `/energy-mix` to see the three days and their forecast coverage. Open `/charging-stations` and confirm that the three seeded stations appear. Availability remains **Not verified** while the reservation schedule is pending.
+
+## Carbon Intensity forecast
+
+The client requests `/generation/{from}/{to}` from the current London midnight through the midnight after the third calendar day, then limits the report to complete slots ending within 48 elapsed hours of the request. The upstream may return fewer slots or include the half-hour preceding the requested range. All comparisons use UTC instants and `[start, end)` ranges. Temporal provides London day boundaries, so expected counts are 46, 48, or 50. [NESO API documentation](https://carbon-intensity.github.io/api-definitions/#get-generation-from-to)
+
+The client checks the response schema and filters out out-of-range, off-grid, and incorrectly sized slots. It sorts valid slots, coalesces identical duplicates, and discards conflicting duplicates. Averages use available slots, with all slots weighted equally. Biomass, nuclear, hydro, wind, and solar count as clean. The clean share is capped at 100% to absorb potential rounding in upstream shares. Missing values carry no weight. Empty days have `null` averages, and only complete days qualify for `cleanestDay`.
+
+One in-memory entry is shared across requests for the current three-day range. Concurrent cache misses share one fetch. After expiration, a failed refresh can serve an eligible same-range entry with `forecast.status: stale`, its original `fetchedAt`, and `ageSeconds`. The cache invalidates when the date range changes, when explicitly cleared by the forecast service, or on server restart. Each process owns its own cache. The TTL is measured from retrieval because the generation endpoint does not publish an exact refresh boundary in its response headers or documentation.
+
+The client retries transient network errors, attempt timeouts, HTTP 429, and HTTP 5xx up to twice. Backoff starts at 250 ms and doubles. `Retry-After` is honoured within the 2-second delay budget. For a longer requested delay, the client returns an error or the cache serves eligible stale data. Schema failures and other HTTP errors skip retries.
 
 ## Architecture and tests
 
@@ -56,7 +70,7 @@ npm run test:coverage
 npm run build
 ```
 
-The Node test runner covers configuration, Express response contracts, CORS, and sanitized failures without a database. The coverage report lists modules loaded by those tests.
+The Node test runner covers configuration, Express response contracts, CORS, and sanitized failures. Forecast tests mock upstream HTTP and control the clock to cover filtering, missing and duplicate slots, DST, retries, cache expiration and coalescing, and stale fallback. The coverage report lists modules loaded by those tests.
 
 To run the PostgreSQL tests, provision a disposable local database or a dedicated Neon test branch and database. Set `TEST_DATABASE_URL` to its **direct** connection URL in an ignored `backend/.env.test` file or in your shell, then run `npm run test:db`. Use a role that can create schemas in that database. The suite creates and removes a uniquely named test schema and checks real migrations, seed idempotency, constraints, and HTTP responses through the PostgreSQL repository.
 

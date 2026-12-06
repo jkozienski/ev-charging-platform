@@ -1,7 +1,14 @@
 import type { ErrorRequestHandler } from 'express';
 import { DatabaseUnavailableError } from '../errors/database-error.ts';
+import { ForecastSourceError, InvalidForecastDateError } from '../errors/forecast-error.ts';
 import { HttpError } from '../errors/http-error.ts';
 import type { Logger } from './logger.ts';
+
+const forecastProblems = {
+  'bad-gateway': 'FORECAST_BAD_GATEWAY',
+  unavailable: 'FORECAST_UNAVAILABLE',
+  timeout: 'FORECAST_TIMEOUT',
+} as const;
 
 export function errorHandler(logger: Logger): ErrorRequestHandler {
   return (error: unknown, _req, res, next) => {
@@ -12,6 +19,10 @@ export function errorHandler(logger: Logger): ErrorRequestHandler {
 
     let response: HttpError;
     if (error instanceof HttpError) response = error;
+    else if (error instanceof InvalidForecastDateError)
+      response = new HttpError('INVALID_FORECAST_DATE');
+    else if (error instanceof ForecastSourceError)
+      response = new HttpError(forecastProblems[error.kind]);
     else if (error instanceof DatabaseUnavailableError)
       response = new HttpError('DATABASE_UNAVAILABLE');
     else response = new HttpError('INTERNAL_ERROR');

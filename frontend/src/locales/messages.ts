@@ -48,6 +48,8 @@ export const polish = {
     'Nie udało się połączyć z usługą. Sprawdź połączenie i spróbuj ponownie.',
   'The API URL is missing or invalid.': 'Brakuje adresu API lub adres jest nieprawidłowy.',
   'Could not load the energy forecast.': 'Nie udało się wczytać prognozy energii.',
+  'Stale forecast': 'Nieaktualna prognoza',
+  '{coverage} coverage, available range {range}.': 'Pokrycie {coverage}, dostępny zakres {range}.',
   'Could not load the charging schedule.': 'Nie udało się wczytać harmonogramu ładowania.',
   'Could not refresh the schedule.': 'Nie udało się odświeżyć harmonogramu.',
   'Could not load charging windows.': 'Nie udało się wczytać okien ładowania.',

@@ -3,11 +3,37 @@ import { test } from 'node:test';
 import {
   ConfigurationError,
   readDatabaseUrl,
+  readForecastConfig,
   readServerConfig,
 } from '../../src/config/environment.ts';
 
 const pooled = 'postgresql://role:example@ep-test-pooler.example.com/testdb?sslmode=verify-full';
 const direct = 'postgresql://role:example@ep-test.example.com/testdb?sslmode=verify-full';
+
+test('validates forecast timeouts and converts cache durations to milliseconds', () => {
+  assert.deepEqual(readForecastConfig({}), {
+    timeoutMs: 5000,
+    ttlMs: 1_800_000,
+    maxStaleAgeMs: 7_200_000,
+  });
+  assert.deepEqual(
+    readForecastConfig({
+      CARBON_INTENSITY_TIMEOUT_MS: '1000',
+      FORECAST_CACHE_TTL_SECONDS: '10',
+      FORECAST_CACHE_MAX_AGE_SECONDS: '20',
+    }),
+    { timeoutMs: 1000, ttlMs: 10_000, maxStaleAgeMs: 20_000 },
+  );
+  assert.throws(() => readForecastConfig({ CARBON_INTENSITY_TIMEOUT_MS: '0' }), ConfigurationError);
+  assert.throws(
+    () => readForecastConfig({ FORECAST_CACHE_TTL_SECONDS: '1.5' }),
+    ConfigurationError,
+  );
+  assert.throws(
+    () => readForecastConfig({ FORECAST_CACHE_MAX_AGE_SECONDS: '1' }),
+    ConfigurationError,
+  );
+});
 
 test('reads the runtime URL and defaults without needing the migration URL', () => {
   assert.deepEqual(readServerConfig({ DATABASE_URL: pooled }), {

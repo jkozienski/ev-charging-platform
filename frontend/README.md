@@ -32,11 +32,11 @@ The workspace displays UK time (`Europe/London`) with dates and numbers formatte
 
 The app starts in **Demo data** mode without an environment file or a backend. The forecast is synthetic and today deliberately has one missing half-hour interval. Demo bookings use an in-memory schedule that resets on a full reload.
 
-The Stage 4 backend serves the charging station list. Follow the [backend setup](../backend/README.md) to start it with PostgreSQL. Copy `.env.example` to `.env.local`, set `VITE_DATA_MODE=rest`, configure `VITE_API_BASE_URL`, and restart Vite. Use an HTTP(S) URL or a path served by a same-origin proxy. A separate API origin must allow requests from the frontend origin. All Vite environment variables are public browser configuration.
+The backend serves the energy mix and charging station list. Follow the [backend setup](../backend/README.md) to start it with PostgreSQL. Copy `.env.example` to `.env.local`, set `VITE_DATA_MODE=rest`, configure `VITE_API_BASE_URL`, and restart Vite. Use an HTTP(S) URL or a path served by a same-origin proxy. A separate API origin must allow requests from the frontend origin. All Vite environment variables are public browser configuration.
 
-The Charging Stations page can show the live station list while the reservation schedule is unavailable. Availability is marked **Not verified** and the reserve action is disabled until a schedule loads. The other endpoints in the proposed contract are planned for later backend stages.
+The Charging Stations page can show the live station list while the reservation schedule is unavailable. Availability is marked **Not verified** and the reserve action is disabled until a schedule loads. Charging recommendations and reservation endpoints are planned for later backend stages.
 
-The Energy API indicator in REST mode reflects the outcome of the latest energy mix request. It retains the time of the last successful response when a later request fails. An error in REST mode remains visible and the app stays in REST mode.
+The Energy API indicator shows stale forecast data explicitly and uses the server's last successful forecast retrieval time. It retains that time if a later request fails. Partial days show available and expected interval counts, coverage percentage, and the range of available data. Forecast errors stay visible in REST mode.
 
 ### Proposed REST contract
 
@@ -54,4 +54,4 @@ The base URL includes the API prefix. The following paths are relative to that b
 
 Identifiers start with an alphanumeric character and may contain hyphens and underscores. Schedule availability uses half-open periods `[start, end)`. The backend owns authorization, overlap detection, forecast calculations, and durable writes. The frontend validates payloads, refreshes the schedule after confirmed writes, and never retries a write automatically.
 
-Playwright checks the REST adapter and browser flows against controlled responses. Completing live integration requires a backend that implements this contract or an adapter change to match its actual contract.
+The implemented energy mix endpoint uses today's London date for `startDate`. Its coverage and freshness fields are documented in the [OpenAPI contract](../backend/openapi.yaml). Playwright checks REST behavior against controlled responses.

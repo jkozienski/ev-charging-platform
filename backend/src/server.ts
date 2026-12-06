@@ -1,13 +1,21 @@
 import { createDatabasePool } from './config/database.ts';
-import { ConfigurationError, readServerConfig } from './config/environment.ts';
+import { ConfigurationError, readForecastConfig, readServerConfig } from './config/environment.ts';
 import { createApp } from './app.ts';
+import { createCarbonIntensityClient } from './integrations/carbon-intensity.ts';
 import { logJson } from './middleware/logger.ts';
 import { createStationRepository } from './repositories/charging-stations.ts';
 import { checkDatabase } from './repositories/health.ts';
 import { createStationService } from './services/charging-stations.ts';
+import { createEnergyMixService } from './services/energy-mix.ts';
+import { createForecastService } from './services/forecast.ts';
 
 function start() {
   const { port, corsOrigins, databaseUrl } = readServerConfig(process.env);
+  const forecastConfig = readForecastConfig(process.env);
+  const forecasts = createForecastService(
+    createCarbonIntensityClient(forecastConfig),
+    forecastConfig,
+  );
   const pool = createDatabasePool(databaseUrl);
   pool.on('error', () => logJson('error', { event: 'database.idle_connection_error' }));
 
@@ -15,6 +23,7 @@ function start() {
     corsOrigins,
     checkDatabase: () => checkDatabase(pool),
     listStations: createStationService(createStationRepository(pool)),
+    getEnergyMix: createEnergyMixService(forecasts),
   });
   const server = app.listen(port, () => logJson('info', { event: 'server.listening', port }));
   server.once('error', () => {

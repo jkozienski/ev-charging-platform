@@ -24,6 +24,51 @@ async function commonResponse(route: Route) {
   return route.fulfill({ status: 404 });
 }
 
+test('REST energy mix shows partial coverage and the original timestamp of stale data', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(now);
+  const report = getMockMix('2026-12-04');
+  const forecastStart = '2026-12-06T00:00:00Z';
+  const forecastEnd = '2026-12-06T01:00:00Z';
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    (route) => {
+      if (new URL(route.request().url()).pathname !== '/api/energy-mix')
+        return commonResponse(route);
+      return route.fulfill({
+        json: {
+          ...report,
+          days: report.days.map((day) =>
+            day.day !== '2026-12-06'
+              ? day
+              : {
+                  ...day,
+                  reportedIntervals: 2,
+                  coverage: {
+                    complete: false,
+                    percent: 100 / 24,
+                    hasGaps: false,
+                    availableRange: { start: forecastStart, end: forecastEnd },
+                  },
+                },
+          ),
+          intervals: report.intervals.filter(({ start }) => start < forecastEnd),
+          forecast: { status: 'stale', fetchedAt: '2026-12-04T10:30:00Z', ageSeconds: 5820 },
+        },
+      });
+    },
+  );
+
+  await page.goto(restUrl('/energy-mix'));
+  const status = page.getByRole('banner').locator('.energy-api');
+  await expect(status).toContainText('Stale forecast');
+  await expect(status.locator('time')).toContainText('Last updated: 10:30');
+  await expect(page.getByText('Day after has 2 of 48 intervals.', { exact: false })).toBeVisible();
+  await expect(page.getByText('4.2% coverage, available range', { exact: false })).toBeVisible();
+  await expect(page.getByText('Cleanest complete day:', { exact: false })).toBeVisible();
+});
+
 test('REST station list stays visible while reservation availability cannot be verified', async ({
   page,
 }) => {

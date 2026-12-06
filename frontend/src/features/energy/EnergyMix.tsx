@@ -194,7 +194,7 @@ function MixTable({
 }) {
   const {
     t,
-    format: { formatPercent },
+    format: { formatPercent, formatPeriod },
   } = usePreferences();
   return (
     <section aria-labelledby="source-breakdown">
@@ -266,20 +266,27 @@ function MixTable({
       ) && (
         <p className="metadata forecast-coverage">
           {t('Averages use available half-hour intervals.')}{' '}
-          {report.days
-            .map((day, index) =>
-              day.reportedIntervals < day.expectedIntervals
-                ? t('{day} has {reported} of {expected} intervals.', {
-                    day:
-                      days.find(({ entry }) => entry.day === day.day)?.label ??
-                      t(dayLabels[index] ?? 'Day'),
-                    reported: day.reportedIntervals,
-                    expected: day.expectedIntervals,
-                  })
-                : null,
-            )
-            .filter(Boolean)
-            .join(' ')}
+          {report.days.map((day, index) => {
+            if (day.reportedIntervals === day.expectedIntervals) return null;
+            const range = day.coverage?.availableRange;
+            return (
+              <span key={day.day}>
+                {t('{day} has {reported} of {expected} intervals.', {
+                  day:
+                    days.find(({ entry }) => entry.day === day.day)?.label ??
+                    t(dayLabels[index] ?? 'Day'),
+                  reported: day.reportedIntervals,
+                  expected: day.expectedIntervals,
+                })}{' '}
+                {range &&
+                  day.coverage &&
+                  t('{coverage} coverage, available range {range}.', {
+                    coverage: formatPercent(day.coverage.percent),
+                    range: formatPeriod(range.start, range.end),
+                  })}{' '}
+              </span>
+            );
+          })}
         </p>
       )}
     </section>

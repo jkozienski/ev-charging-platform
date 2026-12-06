@@ -18,6 +18,7 @@ const defaults = {
   corsOrigins: [allowedOrigin],
   checkDatabase: async () => {},
   listStations: async () => [station],
+  getEnergyMix: async () => assert.fail('Unexpected forecast query'),
   logger: () => {},
 };
 

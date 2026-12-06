@@ -20,6 +20,12 @@ export interface DayMix {
   clean: number | null;
   reportedIntervals: number;
   expectedIntervals: number;
+  coverage?: {
+    complete: boolean;
+    percent: number;
+    availableRange: { start: string; end: string } | null;
+    hasGaps: boolean;
+  };
 }
 
 export interface EnergyMixReport {
@@ -27,6 +33,11 @@ export interface EnergyMixReport {
   average: GenerationMix | null;
   cleanestDay: string | null;
   intervals: readonly CleanInterval[];
+  forecast?: {
+    status: 'fresh' | 'stale';
+    fetchedAt: string;
+    ageSeconds: number;
+  };
 }
 
 export interface CleanInterval {

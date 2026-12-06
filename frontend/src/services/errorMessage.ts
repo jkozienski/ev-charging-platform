@@ -33,7 +33,9 @@ export function errorMessage(error: unknown, fallback: Message, mutation = false
     case 429:
       return 'Too many requests. Wait a moment and try again.';
     case 500:
+    case 502:
     case 503:
+    case 504:
       return 'Service is temporarily unavailable. Try again shortly.';
     default:
       return fallback;

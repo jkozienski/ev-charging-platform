@@ -6,14 +6,17 @@ import { demoMode } from '../../services/workspace';
 export function EnergyStatus({ mobile = false }: { mobile?: boolean }) {
   const { t, format } = usePreferences();
   const { report, error, lastSuccessAt } = useEnergy();
+  const stale = report?.forecast?.status === 'stale';
   const state = demoMode
     ? 'Demo data'
     : error
       ? 'Offline'
-      : report
-        ? 'Online'
-        : 'Checking connection…';
-  const tone = demoMode ? 'demo' : error ? 'offline' : report ? 'online' : 'pending';
+      : stale
+        ? 'Stale forecast'
+        : report
+          ? 'Online'
+          : 'Checking connection…';
+  const tone = demoMode ? 'demo' : error || stale ? 'offline' : report ? 'online' : 'pending';
   return (
     <div
       className={`energy-api energy-api--${tone}${mobile ? ' energy-api--mobile' : ''}`}

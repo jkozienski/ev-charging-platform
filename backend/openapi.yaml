@@ -41,8 +41,126 @@ paths:
           $ref: '#/components/responses/Problem'
         '503':
           $ref: '#/components/responses/Problem'
+  /energy-mix:
+    get:
+      summary: Report the available generation mix for three UK calendar days
+      parameters:
+        - in: query
+          name: startDate
+          required: true
+          description: The current date in Europe/London. The report covers this date and the next two dates.
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Fresh or explicitly marked stale forecast with daily coverage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnergyMixReport'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '504':
+          $ref: '#/components/responses/Problem'
 components:
   schemas:
+    EnergyMixReport:
+      type: object
+      required: [days, average, cleanestDay, intervals, forecast]
+      properties:
+        days:
+          type: array
+          minItems: 3
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/DayMix'
+        average:
+          description: Average over all available half-hour intervals.
+          $ref: '#/components/schemas/GenerationMix'
+        cleanestDay:
+          description: The earliest complete day with the highest clean share. Null when no day is complete.
+          type: [string, 'null']
+          format: date
+        intervals:
+          type: array
+          items:
+            type: object
+            required: [start, clean]
+            properties:
+              start:
+                type: string
+                format: date-time
+              clean:
+                $ref: '#/components/schemas/Percentage'
+        forecast:
+          type: object
+          required: [status, fetchedAt, ageSeconds]
+          properties:
+            status:
+              enum: [fresh, stale]
+            fetchedAt:
+              description: UTC timestamp of the last successful retrieval for this date range.
+              type: string
+              format: date-time
+            ageSeconds:
+              type: integer
+              minimum: 0
+    DayMix:
+      type: object
+      required: [day, mix, clean, reportedIntervals, expectedIntervals, coverage]
+      properties:
+        day:
+          type: string
+          format: date
+        mix:
+          $ref: '#/components/schemas/GenerationMix'
+        clean:
+          $ref: '#/components/schemas/Percentage'
+        reportedIntervals:
+          type: integer
+          minimum: 0
+        expectedIntervals:
+          enum: [46, 48, 50]
+        coverage:
+          type: object
+          required: [complete, percent, availableRange, hasGaps]
+          properties:
+            complete:
+              type: boolean
+            percent:
+              $ref: '#/components/schemas/Percentage'
+            availableRange:
+              description: First start and last end. The range can contain gaps.
+              type: [object, 'null']
+              required: [start, end]
+              properties:
+                start:
+                  type: string
+                  format: date-time
+                end:
+                  type: string
+                  format: date-time
+            hasGaps:
+              description: True when one or more slots between the first and last available intervals are missing.
+              type: boolean
+    GenerationMix:
+      type: [object, 'null']
+      required: [wind, nuclear, solar, hydro, biomass, gas, coal, imports, other]
+      additionalProperties:
+        type: number
+        minimum: 0
+        maximum: 100
+    Percentage:
+      type: [number, 'null']
+      minimum: 0
+      maximum: 100
     ChargingStation:
       type: object
       required: [id, name, location, power, connector, maintenance]
@@ -85,7 +203,15 @@ components:
           type: string
         code:
           type: string
-          enum: [BAD_REQUEST, NOT_FOUND, DATABASE_UNAVAILABLE, INTERNAL_ERROR]
+          enum:
+            - BAD_REQUEST
+            - NOT_FOUND
+            - DATABASE_UNAVAILABLE
+            - INTERNAL_ERROR
+            - INVALID_FORECAST_DATE
+            - FORECAST_BAD_GATEWAY
+            - FORECAST_UNAVAILABLE
+            - FORECAST_TIMEOUT
         requestId:
           type: string
           format: uuid

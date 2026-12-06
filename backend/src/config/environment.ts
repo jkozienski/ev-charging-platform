@@ -1,5 +1,38 @@
 export class ConfigurationError extends Error {}
 
+function positiveInt(value: string | undefined, variable: string, fallback: number, max: number) {
+  if (value === undefined) return fallback;
+  const number = Number(value);
+  if (!/^\d+$/.test(value) || number < 1 || number > max) {
+    throw new ConfigurationError(`${variable} must be an integer from 1 to ${max}.`);
+  }
+  return number;
+}
+
+export function readForecastConfig(env: NodeJS.ProcessEnv) {
+  const timeoutMs = positiveInt(
+    env.CARBON_INTENSITY_TIMEOUT_MS,
+    'CARBON_INTENSITY_TIMEOUT_MS',
+    5000,
+    30_000,
+  );
+  const ttl = positiveInt(
+    env.FORECAST_CACHE_TTL_SECONDS,
+    'FORECAST_CACHE_TTL_SECONDS',
+    1800,
+    86_400,
+  );
+  const maxAge = positiveInt(
+    env.FORECAST_CACHE_MAX_AGE_SECONDS,
+    'FORECAST_CACHE_MAX_AGE_SECONDS',
+    7200,
+    86_400,
+  );
+  if (maxAge < ttl)
+    throw new ConfigurationError('FORECAST_CACHE_MAX_AGE_SECONDS must be at least the cache TTL.');
+  return { timeoutMs, ttlMs: ttl * 1000, maxStaleAgeMs: maxAge * 1000 };
+}
+
 type DatabaseVariable = 'DATABASE_URL' | 'DATABASE_URL_DIRECT' | 'TEST_DATABASE_URL';
 
 export function readDatabaseUrl(env: NodeJS.ProcessEnv, variable: DatabaseVariable): string {
