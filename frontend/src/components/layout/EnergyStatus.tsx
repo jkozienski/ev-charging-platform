@@ -1,11 +1,12 @@
 import { usePreferences } from '../../app/Preferences';
 import { useEnergy } from '../../features/energy/EnergyProvider';
-import { isoInstant } from '../../lib/time';
+import { browserTimeZone, isoInstant } from '../../lib/time';
 import { demoMode } from '../../services/workspace';
 
 export function EnergyStatus({ mobile = false }: { mobile?: boolean }) {
-  const { t, format } = usePreferences();
+  const { t, browserFormat } = usePreferences();
   const { report, error, lastSuccessAt } = useEnergy();
+  const updatedAt = lastSuccessAt === undefined ? undefined : isoInstant(lastSuccessAt);
   const stale = report?.forecast?.status === 'stale';
   const state = demoMode
     ? 'Demo data'
@@ -26,13 +27,13 @@ export function EnergyStatus({ mobile = false }: { mobile?: boolean }) {
       <span className="energy-api__dot" aria-hidden="true" />
       <span>{t('Energy API')}</span>
       <span className="energy-api__state">{t(state)}</span>
-      {!demoMode && lastSuccessAt !== undefined && (
+      {!demoMode && updatedAt && (
         <time
           className="energy-api__state"
-          dateTime={isoInstant(lastSuccessAt)}
-          title={format.formatLocalTimestamp(lastSuccessAt)}
+          dateTime={updatedAt}
+          title={`${browserFormat.formatTimestamp(updatedAt)} · ${t('Time zone ({zone})', { zone: browserTimeZone })}`}
         >
-          {t('Last updated: {time}', { time: format.formatLocalTime(lastSuccessAt) })}
+          {t('Last updated: {time}', { time: browserFormat.formatTime(updatedAt) })}
         </time>
       )}
     </div>

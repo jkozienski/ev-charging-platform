@@ -68,10 +68,27 @@ test('REST energy mix shows partial coverage and the original timestamp of stale
   const updatedAt = status.locator('time');
   await expect(updatedAt).toHaveText('Last updated: 11:30');
   await expect(updatedAt).toHaveAttribute('datetime', '2026-12-04T10:30:00Z');
-  await expect(updatedAt).toHaveAttribute('title', /11:30/);
+  await expect(updatedAt).toHaveAttribute('title', /11:30 .*Europe\/Warsaw/);
   await expect(page.getByText('Day after has 2 of 48 intervals.', { exact: false })).toBeVisible();
   await expect(page.getByText('4.2% coverage, available range', { exact: false })).toBeVisible();
   await expect(page.getByText('Cleanest complete day:', { exact: false })).toBeVisible();
+});
+
+test('overview uses the browser time zone when its date rolls over before the UK date', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-12-04T23:30:00Z'));
+  await page.route((url) => url.pathname.startsWith('/api/'), commonResponse);
+
+  await page.goto(restUrl('/overview'));
+  const updatedAt = page.getByRole('banner').locator('.energy-api time');
+  await expect(updatedAt).toHaveText('Last updated: 00:30');
+  await expect(updatedAt).toHaveAttribute('datetime', '2026-12-04T23:30:00Z');
+  const chart = page.getByRole('region', { name: /Clean energy forecast/ });
+  await expect(chart.getByText('Time zone (Europe/Warsaw)', { exact: false })).toBeVisible();
+  await expect(chart.getByText('Current time · 00:30', { exact: true })).toBeVisible();
+  await expect(chart.getByText('Today (05 Dec)', { exact: true })).toBeVisible();
+  await expect(chart.locator('.overview-chart__time').first()).toHaveText('01:00');
 });
 
 test('REST station list stays visible while reservation availability cannot be verified', async ({
@@ -132,6 +149,7 @@ test('REST forecast reports real failure and recovery, preserving the last succe
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(status).toContainText('Online');
   await expect(status.locator('time')).toContainText('Last updated: 13:07');
+  await expect(page.getByText('Current time · 13:07', { exact: true })).toBeVisible();
   await expect(
     page.getByRole('img', { name: 'Half-hourly clean energy forecast chart' }),
   ).toBeVisible();

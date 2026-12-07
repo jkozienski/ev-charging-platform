@@ -29,7 +29,7 @@ Playwright starts and stops its own Vite server. Set `PLAYWRIGHT_CHANNEL=msedge`
 
 The workspace includes Energy Overview, Energy Mix, Charging Planner, Charging Stations, My Reservations, the Reservation Calendar, and Settings. Change the interface language or appearance in the header or Settings. The browser remembers both preferences.
 
-Forecast periods and reservations use UK time (`Europe/London`). The header displays the API update time in the browser's local time zone. Dates and numbers follow the selected language. API timestamps are ISO 8601 instants with an explicit offset. Charging durations are elapsed hours. Manual times that are skipped or repeated during a clock change require a different selection. A recommendation already identifies a specific instant. The calendar's Day view shows two complete UK dates so overnight reservations can be inspected.
+Forecast periods and reservations use UK time (`Europe/London`). The API update time in the header and the Energy Overview chart labels use the time zone reported by the browser. Dates and numbers follow the selected language. API timestamps are ISO 8601 instants with an explicit offset. Charging durations are elapsed hours. Manual times that are skipped or repeated during a clock change require a different selection. A recommendation already identifies a specific instant. The calendar's Day view shows two complete UK dates so overnight reservations can be inspected.
 
 ## Data modes
 

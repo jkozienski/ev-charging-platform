@@ -6,13 +6,15 @@ import { DataError, LoadingPanel } from '../../components/ui/DataState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import {
+  browserTimeZone,
   dayStart,
   halfHourMs,
+  hourMs,
   instantMs,
   isoInstant,
+  localFields,
   localStart,
   shiftDay,
-  timeZone,
 } from '../../lib/time';
 import { useEnergy } from '../energy/EnergyProvider';
 import type { ChargingWindow, EnergyMixReport } from '../energy/models';
@@ -36,7 +38,7 @@ function ForecastChart({
   recommended?: ChargingWindow;
   now: number;
 }) {
-  const { t, format } = usePreferences();
+  const { t, browserFormat } = usePreferences();
   const missingDescriptionId = useId();
   const endDay = shiftDay(firstDay, 3);
   const start = dayStart(firstDay);
@@ -63,16 +65,33 @@ function ForecastChart({
     }
   }
   if (line.length) lines.push(line);
-  const days = [
-    { day: firstDay, label: t('Today') },
-    { day: shiftDay(firstDay, 1), label: t('Tomorrow') },
-    { day: shiftDay(firstDay, 2), label: t('Day after') },
-  ];
-  const hourLabels = days.flatMap(({ day }) => {
-    const noon = localStart(day, '12:00');
-    return noon ? [dayStart(day), instantMs(noon)] : [dayStart(day)];
-  });
-  hourLabels.push(end - halfHourMs);
+  const localToday = localFields(now, browserTimeZone).date;
+  const relativeDays = new Map([
+    [localToday, t('Today')],
+    [shiftDay(localToday, 1), t('Tomorrow')],
+    [shiftDay(localToday, 2), t('Day after')],
+  ]);
+  const days: { day: string; from: number; to: number }[] = [];
+  const lastTick = end - halfHourMs;
+  const lastLocalDay = localFields(end - 1, browserTimeZone).date;
+  const hourLabels = [start];
+  for (
+    let day = localFields(start, browserTimeZone).date;
+    day <= lastLocalDay;
+    day = shiftDay(day, 1)
+  ) {
+    const midnight = dayStart(day, browserTimeZone);
+    const noon = localStart(day, '12:00', undefined, browserTimeZone);
+    days.push({
+      day,
+      from: Math.max(midnight, start),
+      to: Math.min(dayStart(shiftDay(day, 1), browserTimeZone), end),
+    });
+    for (const tick of noon ? [midnight, instantMs(noon)] : [midnight]) {
+      if (tick >= start + 3 * hourMs && tick <= lastTick - 3 * hourMs) hourLabels.push(tick);
+    }
+  }
+  hourLabels.push(lastTick);
 
   return (
     <section className="panel overview-chart" aria-labelledby="overview-forecast-title">
@@ -80,7 +99,8 @@ function ForecastChart({
         <div>
           <h2 id="overview-forecast-title">{t('Clean energy forecast (3 days)')}</h2>
           <p className="metadata">
-            {t('Half-hourly clean energy share.')} {t('UK time ({zone})', { zone: timeZone })}
+            {t('Half-hourly clean energy share.')}{' '}
+            {t('Time zone ({zone})', { zone: browserTimeZone })}
           </p>
         </div>
         <div className="chart-legend">
@@ -97,7 +117,7 @@ function ForecastChart({
           {currentTime && lines.length > 0 && (
             <span>
               <i className="overview-chart__now-key" aria-hidden="true" />
-              {t('Current time')} · {format.formatTime(currentTime)}
+              {t('Current time')} · {browserFormat.formatTime(currentTime)}
             </span>
           )}
           <Link to={paths.mix}>{t('Energy Mix')}</Link>
@@ -125,12 +145,14 @@ function ForecastChart({
                 </text>
               </g>
             ))}
-            {days.map(({ day, label }, index) => {
-              const startX = x(dayStart(day));
-              const endX = x(dayStart(shiftDay(day, 1)));
+            {days.map(({ day, from, to }) => {
+              const startX = x(from);
+              const endX = x(to);
+              const date = browserFormat.formatDay(day);
+              const relative = relativeDays.get(day);
               return (
                 <g key={day}>
-                  {index > 0 && (
+                  {from > start && (
                     <line
                       className="overview-chart__separator"
                       x1={startX}
@@ -139,9 +161,11 @@ function ForecastChart({
                       y2={bottom}
                     />
                   )}
-                  <text x={(startX + endX) / 2} y={197} textAnchor="middle">
-                    {label} ({format.formatDay(day)})
-                  </text>
+                  {to - from >= 6 * hourMs && (
+                    <text x={(startX + endX) / 2} y={197} textAnchor="middle">
+                      {relative ? `${relative} (${date})` : date}
+                    </text>
+                  )}
                 </g>
               );
             })}
@@ -155,7 +179,7 @@ function ForecastChart({
                   index === 0 ? 'start' : index === hourLabels.length - 1 ? 'end' : 'middle'
                 }
               >
-                {format.formatTime(isoInstant(ms))}
+                {browserFormat.formatTime(isoInstant(ms))}
               </text>
             ))}
             {recommended && (
@@ -195,7 +219,7 @@ function ForecastChart({
             {currentTime && (
               <line className="overview-chart__now" x1={x(now)} x2={x(now)} y1={y(100)} y2={bottom}>
                 <title>
-                  {t('Current time')} · {format.formatTimestamp(currentTime)}
+                  {t('Current time')} · {browserFormat.formatTimestamp(currentTime)}
                 </title>
               </line>
             )}

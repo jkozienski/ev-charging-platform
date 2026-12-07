@@ -70,6 +70,7 @@ export const polish = {
   'Check the reservation details and try again.': 'Sprawdź dane rezerwacji i spróbuj ponownie.',
   'View settings': 'Ustawienia widoku',
   'UK time ({zone})': 'Czas brytyjski ({zone})',
+  'Time zone ({zone})': 'Strefa czasowa ({zone})',
   Day: 'Dzień',
   Today: 'Dzisiaj',
   Tomorrow: 'Jutro',

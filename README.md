@@ -18,7 +18,6 @@ The recruitment brief requires a three-day UK energy mix view, a duration-based 
 - **Reservation exports.** Download a booking as an iCalendar event (`.ics`) for a personal calendar or as a CSV record for a spreadsheet.
 - **Polish and English interface.** Switch the interface language, including date and number formats. The browser remembers the choice between visits.
 - **Light and dark themes.** Choose the appearance that is easier to read in your surroundings. The browser remembers the selected theme.
-- **Responsive and keyboard-friendly workspace.** Navigation and booking controls adapt to narrow screens. A skip link and keyboard focus management in dialogs help users move through the workspace without a mouse.
 - **Local demo mode.** Try the forecast, planning, and reservation workflows with sample data without setting up a backend. Demo bookings reset on reload.
 
 ## Vercel deployment

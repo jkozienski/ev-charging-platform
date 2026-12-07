@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createFormatters } from '../lib/time';
+import { browserTimeZone, createFormatters } from '../lib/time';
 import { translate } from '../locales/messages';
 import type { Language, Translate } from '../locales/messages';
 
@@ -13,6 +13,7 @@ interface Preferences {
   setTheme: (theme: Theme) => void;
   t: Translate;
   format: ReturnType<typeof createFormatters>;
+  browserFormat: ReturnType<typeof createFormatters>;
 }
 
 const PreferencesContext = createContext<Preferences | null>(null);
@@ -50,6 +51,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
         setLanguage,
         setTheme,
         format: formatters[language],
+        browserFormat: browserFormatters[language],
         t: (message, values) => translate(language, message, values),
       }}
     >
@@ -59,6 +61,10 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 }
 
 const formatters = { en: createFormatters('en'), pl: createFormatters('pl') };
+const browserFormatters = {
+  en: createFormatters('en', browserTimeZone),
+  pl: createFormatters('pl', browserTimeZone),
+};
 
 export function usePreferences() {
   const preferences = useContext(PreferencesContext);
