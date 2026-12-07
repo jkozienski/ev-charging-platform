@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PreferencesProvider } from '../../src/app/Preferences';
 import { EnergyMix } from '../../src/features/energy/EnergyMix';
@@ -81,4 +81,45 @@ it('loads the forecast again after a recoverable error', async () => {
 
   expect(await screen.findByRole('table', { name: 'Energy source breakdown' })).toBeTruthy();
   expect(getMix).toHaveBeenNthCalledWith(2, today, expect.any(AbortSignal));
+});
+
+it('sorts every column in both directions and keeps sorting when sources are filtered', async () => {
+  getMix.mockResolvedValue(getMockMix(today));
+  renderMix();
+  const table = within(await screen.findByRole('table', { name: 'Energy source breakdown' }));
+  const firstRow = () => within(table.getAllByRole('row')[1]!);
+  const firstSource = () => firstRow().getByRole('rowheader').textContent;
+  const sortBy = (name: string) => fireEvent.click(table.getByRole('button', { name }));
+
+  expect(firstSource()).toBe('Wind');
+  sortBy('Energy source');
+  expect(firstSource()).toBe('Biomass');
+  sortBy('Energy source');
+  expect(firstSource()).toBe('Wind');
+
+  sortBy('Classification');
+  expect(firstRow().getByRole('cell', { name: 'Clean' })).toBeTruthy();
+  sortBy('Classification');
+  expect(firstRow().getByRole('cell', { name: 'Other' })).toBeTruthy();
+
+  for (const name of ['Today', 'Tomorrow', 'Day after', '3-day average']) {
+    const header = table.getByRole('columnheader', { name });
+    sortBy(name);
+    expect(firstSource()).toBe('Coal');
+    expect(header.getAttribute('aria-sort')).toBe('ascending');
+    sortBy(name);
+    expect(firstSource()).toBe('Wind');
+    expect(header.getAttribute('aria-sort')).toBe('descending');
+  }
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Quick filters' }), {
+    target: { value: 'Fossil' },
+  });
+  expect(table.getAllByRole('rowheader').map((header) => header.textContent)).toEqual([
+    'Gas',
+    'Coal',
+  ]);
+  expect(table.getByRole('columnheader', { name: '3-day average' }).getAttribute('aria-sort')).toBe(
+    'descending',
+  );
 });

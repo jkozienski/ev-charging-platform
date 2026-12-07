@@ -62,6 +62,23 @@
   background: var(--color-surface-hover);
 }
 
+.energy-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.energy-sort:hover,
+th[aria-sort] .energy-sort {
+  color: var(--color-primary);
+}
+
 .average-cell {
   display: flex;
   align-items: center;

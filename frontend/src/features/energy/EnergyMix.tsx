@@ -1,6 +1,9 @@
 import { usePreferences } from '../../app/Preferences';
 import {
+  ArrowDown,
   ArrowDownLeft,
+  ArrowDownUp,
+  ArrowUp,
   Atom,
   CircleDot,
   Droplets,
@@ -67,6 +70,13 @@ function category(source: EnergySource) {
 interface VisibleDay {
   entry: DayMix;
   label: string;
+}
+
+interface MixColumn {
+  key: string;
+  label: string;
+  numeric?: boolean;
+  value: (source: EnergySource) => string | number | null;
 }
 
 function MixChart({
@@ -193,9 +203,50 @@ function MixTable({
   selectedSources: readonly EnergySource[];
 }) {
   const {
+    language,
     t,
     format: { formatPercent },
   } = usePreferences();
+  const [sort, setSort] = useState<{ key: string; direction: 'ascending' | 'descending' }>();
+  const columns: MixColumn[] = [
+    { key: 'source', label: t('Energy source'), value: (source) => t(sourceNames[source]) },
+    { key: 'classification', label: t('Classification'), value: (source) => t(category(source)) },
+    ...days.map(({ entry, label }) => ({
+      key: entry.day,
+      label,
+      numeric: true,
+      value: (source: EnergySource) => entry.mix?.[source] ?? null,
+    })),
+    {
+      key: 'average',
+      label: t('3-day average'),
+      value: (source) => report.average?.[source] ?? null,
+    },
+  ];
+  const sortedColumn = sort && columns.find(({ key }) => key === sort.key);
+  const orderedSources =
+    sort && sortedColumn
+      ? [...selectedSources].sort((first, second) => {
+          const a = sortedColumn.value(first);
+          const b = sortedColumn.value(second);
+          if (a === null) return b === null ? 0 : 1;
+          if (b === null) return -1;
+          const order =
+            typeof a === 'number' && typeof b === 'number'
+              ? a - b
+              : String(a).localeCompare(String(b), language);
+          return sort.direction === 'ascending' ? order : -order;
+        })
+      : selectedSources;
+
+  function sortBy(key: string) {
+    setSort((previous) => ({
+      key,
+      direction:
+        previous?.key === key && previous.direction === 'ascending' ? 'descending' : 'ascending',
+    }));
+  }
+
   return (
     <section aria-labelledby="source-breakdown">
       <div className="section-heading table-heading">
@@ -208,18 +259,32 @@ function MixTable({
         <table className="data-table" aria-labelledby="source-breakdown">
           <thead>
             <tr>
-              <th scope="col">{t('Energy source')}</th>
-              <th scope="col">{t('Classification')}</th>
-              {days.map(({ entry, label }) => (
-                <th className="numeric" scope="col" key={entry.day}>
-                  {label}
-                </th>
-              ))}
-              <th scope="col">{t('3-day average')}</th>
+              {columns.map(({ key, label, numeric }) => {
+                const direction = sort?.key === key ? sort.direction : undefined;
+                const Icon =
+                  direction === 'ascending'
+                    ? ArrowUp
+                    : direction === 'descending'
+                      ? ArrowDown
+                      : ArrowDownUp;
+                return (
+                  <th
+                    key={key}
+                    scope="col"
+                    className={numeric ? 'numeric' : undefined}
+                    aria-sort={direction}
+                  >
+                    <button className="energy-sort" type="button" onClick={() => sortBy(key)}>
+                      {label}
+                      <Icon size={14} aria-hidden="true" />
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
-            {selectedSources.map((source) => {
+            {orderedSources.map((source) => {
               const SourceIcon = sourceIcons[source];
               const classification = category(source);
               const average = report.average?.[source] ?? null;

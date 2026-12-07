@@ -6,7 +6,7 @@ See the [backend setup](backend/README.md) for Neon, migrations, and seed data, 
 
 ## Additional Features Beyond the Recruitment Requirements
 
-The recruitment brief requires a three-day UK energy mix view, a duration-based recommendation for the cleanest charging window, and reservation management with a calendar. The features below extend those workflows. [Original recruitment brief](zadanie-rekrutacyjne-codibly-academy-26-27.pdf)
+The recruitment brief requires a three-day UK energy mix view, a duration-based recommendation for the cleanest charging window, and reservation management with a calendar. The features below extend those workflows.
 
 - **Energy Overview dashboard.** Brings the cleanest forecast day, the recommended three-hour window, and upcoming reservations together so drivers can plan from one screen.
 - **Forecast analysis and coverage.** A half-hourly chart shows when the clean-energy share rises or falls. Day and source filters, three-day source averages, and coverage indicators help users compare forecasts and interpret incomplete data. The header flags stale forecasts and shows the last successful update time.
