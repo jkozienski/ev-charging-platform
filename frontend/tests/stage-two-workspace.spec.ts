@@ -22,6 +22,69 @@ test('energy mix exposes coverage and filters the source table', async ({ page }
   await expect(page.getByRole('heading', { name: /Clean energy comparison/ })).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters' }).click();
   await expect(breakdown.getByRole('rowheader')).toHaveCount(9);
+  await expect(page.getByRole('combobox', { name: 'Chart type' })).toHaveValue('stacked');
+});
+
+test('energy source names toggle separate colored chart series without filtering the table', async ({
+  page,
+}) => {
+  await page.goto('/energy-mix');
+  const table = page.getByRole('table', { name: 'Energy source breakdown' });
+  const chart = page.getByRole('img', { name: 'Half-hourly stacked generation mix chart' });
+  const type = page.getByRole('combobox', { name: 'Chart type' });
+  await expect(type).toHaveValue('stacked');
+  await type.selectOption('area');
+  await expect(chart.locator('.energy-area__interval')).toHaveCount(143);
+  await expect(chart.locator('.source-color--wind polygon')).toHaveCount(2);
+  await expect(page.getByText('Missing forecast intervals: 1', { exact: true })).toBeVisible();
+  await expect(chart.locator('.source-color--nuclear polygon').first()).toHaveCSS(
+    'fill',
+    'rgb(149, 97, 200)',
+  );
+  await expect(chart.locator('.source-color--gas polygon').first()).toHaveCSS(
+    'fill',
+    'rgb(191, 87, 29)',
+  );
+
+  const coal = table.getByRole('button', { name: 'Coal', exact: true });
+  const gas = table.getByRole('button', { name: 'Gas', exact: true });
+  await coal.focus();
+  await coal.press('Enter');
+  await expect(coal).toHaveAttribute('aria-pressed', 'true');
+  await expect(chart.locator('g[aria-label]')).toHaveCount(1);
+  await expect(chart.locator('.source-color--coal polygon')).toHaveCount(2);
+  await expect(chart.locator('rect title').first()).toHaveText(/Coal 0\.9%/);
+  await gas.click();
+  await expect(gas).toHaveAttribute('aria-pressed', 'true');
+  await expect(chart.locator('g[aria-label]')).toHaveCount(2);
+  await expect(chart.locator('rect title').first()).toHaveText(/Gas .*Coal 0\.9%/);
+  await expect(table.getByRole('rowheader')).toHaveCount(9);
+
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect(chart.locator('.source-color--coal polygon').first()).toHaveCSS(
+    'fill',
+    'rgb(98, 105, 168)',
+  );
+  await gas.click();
+  await coal.click();
+  await expect(coal).toHaveAttribute('aria-pressed', 'false');
+  await expect(chart.locator('g[aria-label]')).toHaveCount(4);
+
+  await gas.click();
+  await page.getByRole('button', { name: 'Reset filters' }).click();
+  await expect(gas).toHaveAttribute('aria-pressed', 'false');
+  await type.selectOption('area');
+  await expect(chart.locator('.source-color--wind polygon')).toHaveCount(2);
+
+  await page
+    .getByRole('combobox', { name: 'Day', exact: true })
+    .selectOption({ label: 'Tomorrow' });
+  await expect(chart.locator('.energy-area__interval')).toHaveCount(48);
+  await expect(chart.locator('.source-color--wind polygon')).toHaveCount(1);
+  await type.selectOption('stacked');
+  await expect(
+    page.getByRole('region', { name: /Generation mix comparison/ }).getByRole('img'),
+  ).toHaveCount(1);
 });
 
 test('planner pre-fills the recommended date, start time, and requested duration', async ({

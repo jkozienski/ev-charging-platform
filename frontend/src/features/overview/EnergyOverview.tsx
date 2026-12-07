@@ -29,10 +29,12 @@ function ForecastChart({
   report,
   firstDay,
   recommended,
+  now,
 }: {
   report: EnergyMixReport;
   firstDay: string;
   recommended?: ChargingWindow;
+  now: number;
 }) {
   const { t, format } = usePreferences();
   const missingDescriptionId = useId();
@@ -45,6 +47,7 @@ function ForecastChart({
   const height = 153;
   const x = (ms: number) => left + ((ms - start) / (end - start)) * width;
   const y = (value: number) => bottom - (value * height) / 100;
+  const currentTime = now >= start && now < end ? isoInstant(now) : undefined;
   const values = new Map(report.intervals.map(({ start, clean }) => [instantMs(start), clean]));
   const lines: { x: number; y: number }[][] = [];
   let line: { x: number; y: number }[] = [];
@@ -89,6 +92,12 @@ function ForecastChart({
             <span>
               <i className="overview-chart__window-key" />
               {t('Optimal 3-hour window')}
+            </span>
+          )}
+          {currentTime && lines.length > 0 && (
+            <span>
+              <i className="overview-chart__now-key" aria-hidden="true" />
+              {t('Current time')} · {format.formatTime(currentTime)}
             </span>
           )}
           <Link to={paths.mix}>{t('Energy Mix')}</Link>
@@ -183,6 +192,13 @@ function ForecastChart({
                 </g>
               );
             })}
+            {currentTime && (
+              <line className="overview-chart__now" x1={x(now)} x2={x(now)} y1={y(100)} y2={bottom}>
+                <title>
+                  {t('Current time')} · {format.formatTimestamp(currentTime)}
+                </title>
+              </line>
+            )}
           </svg>
         </div>
       ) : (
@@ -323,7 +339,7 @@ export function EnergyOverview() {
         </div>
       </section>
       {report ? (
-        <ForecastChart report={report} firstDay={firstDay} recommended={recommended} />
+        <ForecastChart report={report} firstDay={firstDay} recommended={recommended} now={now} />
       ) : error ? (
         <DataError error={error} fallback="Could not load the energy forecast." retry={retry} />
       ) : (

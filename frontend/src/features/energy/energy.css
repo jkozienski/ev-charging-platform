@@ -31,6 +31,44 @@
   border-radius: var(--radius-sm);
 }
 
+.energy-area__scroll {
+  overflow: auto;
+}
+
+.energy-area__scroll svg {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 25rem;
+  font: var(--font-meta);
+}
+
+.energy-area__scroll text {
+  fill: var(--color-text-secondary);
+}
+
+.energy-area__band {
+  fill: var(--energy-series);
+}
+
+.energy-area__grid,
+.energy-area__separator {
+  stroke: var(--color-text);
+  stroke-opacity: 0.22;
+}
+
+.energy-area__separator {
+  stroke-dasharray: 4 4;
+}
+
+.energy-area__interval {
+  fill: transparent;
+}
+
+.energy-area__interval:hover {
+  fill: var(--color-surface);
+  fill-opacity: 0.15;
+}
+
 .forecast-note {
   color: var(--color-warning);
 }
@@ -45,24 +83,52 @@
   border-radius: var(--radius-xs);
 }
 
+.source-color {
+  background: var(--energy-series);
+}
+
 .source-color--wind {
-  background: var(--color-primary);
+  --energy-series: var(--color-primary);
 }
 
 .source-color--clean {
-  background: var(--color-success);
+  --energy-series: var(--color-success);
 }
 
 .source-color--nuclear {
-  border-inline-end: var(--border);
-  background: var(--color-selected);
+  --energy-series: #9561c8;
+}
+
+.source-color--gas {
+  --energy-series: #bf571d;
+}
+
+.source-color--solar {
+  --energy-series: #a97a09;
+}
+
+.source-color--hydro {
+  --energy-series: #0b8294;
+}
+
+.source-color--biomass {
+  --energy-series: #68812a;
+}
+
+.source-color--coal {
+  --energy-series: #6269a8;
+}
+
+.source-color--imports {
+  --energy-series: #bd4660;
 }
 
 .source-color--other {
-  background: var(--color-surface-hover);
+  --energy-series: #a35187;
 }
 
-.energy-sort {
+.energy-sort,
+.energy-source-toggle {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -75,8 +141,21 @@
 }
 
 .energy-sort:hover,
-th[aria-sort] .energy-sort {
+th[aria-sort] .energy-sort,
+.energy-source-toggle {
   color: var(--color-primary);
+}
+
+.energy-source-toggle:hover {
+  text-decoration: underline;
+}
+
+.energy-source-toggle__check {
+  visibility: hidden;
+}
+
+.energy-source-toggle[aria-pressed='true'] .energy-source-toggle__check {
+  visibility: visible;
 }
 
 .average-cell {

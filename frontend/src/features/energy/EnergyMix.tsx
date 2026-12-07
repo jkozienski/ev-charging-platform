@@ -5,6 +5,7 @@ import {
   ArrowDownUp,
   ArrowUp,
   Atom,
+  Check,
   CircleDot,
   Droplets,
   Factory,
@@ -19,11 +20,12 @@ import { Select } from '../../components/ui/Controls';
 import { DataError, LoadingPanel } from '../../components/ui/DataState';
 import { PageHeader } from '../../components/ui/PageHeader';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { shiftDay, timeZone } from '../../lib/time';
+import { dayStart, instantMs, shiftDay, timeZone } from '../../lib/time';
 import type { Message } from '../../locales/messages';
 import { useEnergy } from './EnergyProvider';
 import { cleanSources, sources } from './models';
 import type { DayMix, EnergyMixReport, EnergySource } from './models';
+import { StackedAreaChart } from './StackedAreaChart';
 import './energy.css';
 
 const sourceIcons = {
@@ -38,6 +40,7 @@ const sourceIcons = {
   other: CircleDot,
 };
 const dayLabels = ['Today', 'Tomorrow', 'Day after'] as const;
+const defaultChart = 'stacked';
 const categories = ['Clean', 'Fossil', 'Other'] as const;
 const chartGroups: readonly { label: Message; tone: string; sources: readonly EnergySource[] }[] = [
   { label: 'Wind', tone: 'wind', sources: ['wind'] },
@@ -45,7 +48,7 @@ const chartGroups: readonly { label: Message; tone: string; sources: readonly En
   { label: 'Nuclear / Biomass', tone: 'nuclear', sources: ['nuclear', 'biomass'] },
   {
     label: 'Gas / Coal / Imports / Other',
-    tone: 'other',
+    tone: 'gas',
     sources: ['gas', 'coal', 'imports', 'other'],
   },
 ];
@@ -83,12 +86,14 @@ function MixChart({
   report,
   days,
   selectedSources,
-  cleanOnly,
+  chart,
+  individualSources,
 }: {
   report: EnergyMixReport;
   days: VisibleDay[];
   selectedSources: readonly EnergySource[];
-  cleanOnly: boolean;
+  chart: string;
+  individualSources: boolean;
 }) {
   const {
     t,
@@ -96,30 +101,55 @@ function MixChart({
   } = usePreferences();
   const first = days[0]?.entry.day;
   const last = days.at(-1)?.entry.day;
+  const start = first ? dayStart(first) : 0;
+  const end = last ? dayStart(shiftDay(last, 1)) : 0;
+  const cleanOnly = chart === 'clean';
+  const showArea =
+    chart === 'area' &&
+    report.intervals.some(({ start: timestamp, mix }) => {
+      const time = instantMs(timestamp);
+      return mix && time >= start && time < end;
+    });
   const period =
     first && last ? formatDay(first) + (first === last ? '' : ` – ${formatDay(last)}`) : '';
-  const groups = chartGroups.flatMap((group) => {
-    const included = group.sources.filter((source) => selectedSources.includes(source));
-    if (!included.length) return [];
-    return [
-      {
-        ...group,
-        sources: included,
-        label:
-          included.length === group.sources.length
-            ? t(group.label)
-            : included.map((source) => t(sourceNames[source])).join(' / '),
-      },
-    ];
-  });
+  const groups = individualSources
+    ? selectedSources.map((source) => ({
+        sources: [source],
+        tone: source,
+        label: t(sourceNames[source]),
+      }))
+    : chartGroups.flatMap((group) => {
+        const included = group.sources.filter((source) => selectedSources.includes(source));
+        if (!included.length) return [];
+        return [
+          {
+            ...group,
+            sources: included,
+            label:
+              included.length === group.sources.length
+                ? t(group.label)
+                : included.map((source) => t(sourceNames[source])).join(' / '),
+          },
+        ];
+      });
   const best = report.days.find(({ day }) => day === report.cleanestDay);
 
   return (
-    <section className="panel energy-chart" aria-labelledby="generation-mix">
+    <section id="energy-mix-chart" className="panel energy-chart" aria-labelledby="generation-mix">
       <div className="section-heading">
-        <h2 id="generation-mix">
-          {t(cleanOnly ? 'Clean energy comparison' : 'Generation mix comparison')} ({period})
-        </h2>
+        <div>
+          <h2 id="generation-mix">
+            {t(
+              showArea
+                ? 'Energy generation forecast'
+                : cleanOnly
+                  ? 'Clean energy comparison'
+                  : 'Generation mix comparison',
+            )}{' '}
+            ({period})
+          </h2>
+          {showArea && <p className="metadata">{t('Half-hourly energy mix.')}</p>}
+        </div>
         <div className="chart-legend">
           {(cleanOnly ? [{ label: t('Clean energy'), tone: 'clean' }] : groups).map(
             ({ label, tone }) => (
@@ -131,53 +161,76 @@ function MixChart({
           )}
         </div>
       </div>
-      <div className="energy-chart__rows">
-        {days.map(({ entry: day, label }) => {
-          const mix = day.mix;
-          const segments = cleanOnly
-            ? day.clean == null
-              ? []
-              : [{ label: t('Clean energy'), tone: 'clean', amount: day.clean }]
-            : groups.map((group) => ({
-                ...group,
-                amount: mix ? group.sources.reduce((sum, source) => sum + mix[source], 0) : 0,
-              }));
-          const incomplete = day.reportedIntervals !== day.expectedIntervals;
+      {chart === 'area' && !showArea && (
+        <p className="metadata">
+          {t('Half-hourly fuel shares are unavailable. Showing daily averages.')}
+        </p>
+      )}
+      {showArea ? (
+        <StackedAreaChart
+          days={days.map(({ entry }) => entry.day)}
+          intervals={report.intervals}
+          series={groups}
+          start={start}
+          end={end}
+        />
+      ) : (
+        <div className="energy-chart__rows">
+          {days.map(({ entry: day, label }) => {
+            const mix = day.mix;
+            const segments = cleanOnly
+              ? day.clean == null
+                ? []
+                : [{ label: t('Clean energy'), tone: 'clean', amount: day.clean }]
+              : groups.map((group) => ({
+                  ...group,
+                  amount: mix ? group.sources.reduce((sum, source) => sum + mix[source], 0) : 0,
+                }));
+            const incomplete = day.reportedIntervals !== day.expectedIntervals;
+            const share =
+              individualSources && mix
+                ? segments.reduce((sum, segment) => sum + segment.amount, 0)
+                : day.clean;
 
-          return (
-            <div className="energy-chart__row" key={day.day}>
-              <span>
-                {label} ({formatDay(day.day)}){' '}
-                {incomplete && <span className="forecast-note">· {t('Incomplete')}</span>}
-              </span>
-              <div
-                className="energy-chart__bar"
-                role="img"
-                aria-label={
-                  !mix
-                    ? t('No forecast data')
-                    : segments
-                        .map(({ label: name, amount }) => `${name} ${formatPercent(amount)}`)
-                        .join(', ')
-                }
-              >
-                {mix &&
-                  segments.map(({ label: name, tone, amount }) => (
-                    <span
-                      key={tone}
-                      className={`source-color source-color--${tone}`}
-                      title={`${name} ${formatPercent(amount)}`}
-                      style={{ width: `${amount}%` }}
-                    />
-                  ))}
+            return (
+              <div className="energy-chart__row" key={day.day}>
+                <span>
+                  {label} ({formatDay(day.day)}){' '}
+                  {incomplete && <span className="forecast-note">· {t('Incomplete')}</span>}
+                </span>
+                <div
+                  className="energy-chart__bar"
+                  role="img"
+                  aria-label={
+                    !mix
+                      ? t('No forecast data')
+                      : segments
+                          .map(({ label: name, amount }) => `${name} ${formatPercent(amount)}`)
+                          .join(', ')
+                  }
+                >
+                  {mix &&
+                    segments.map(({ label: name, tone, amount }) => (
+                      <span
+                        key={tone}
+                        className={`source-color source-color--${tone}`}
+                        title={`${name} ${formatPercent(amount)}`}
+                        style={{ width: `${amount}%` }}
+                      />
+                    ))}
+                </div>
+                <strong
+                  className={
+                    !individualSources && day.day === report.cleanestDay ? 'clean-value' : undefined
+                  }
+                >
+                  {formatPercent(share)}
+                </strong>
               </div>
-              <strong className={day.day === report.cleanestDay ? 'clean-value' : undefined}>
-                {formatPercent(day.clean)}
-              </strong>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
       <div className="section-heading metadata">
         <p>
           {best
@@ -197,10 +250,14 @@ function MixTable({
   report,
   days,
   selectedSources,
+  chartSources,
+  onToggleSource,
 }: {
   report: EnergyMixReport;
   days: VisibleDay[];
   selectedSources: readonly EnergySource[];
+  chartSources: readonly EnergySource[];
+  onToggleSource: (source: EnergySource) => void;
 }) {
   const {
     language,
@@ -291,10 +348,17 @@ function MixTable({
               return (
                 <tr key={source}>
                   <th scope="row">
-                    <span className="table-icon">
+                    <button
+                      type="button"
+                      className="table-icon energy-source-toggle"
+                      aria-pressed={chartSources.includes(source)}
+                      aria-controls="energy-mix-chart"
+                      onClick={() => onToggleSource(source)}
+                    >
                       <SourceIcon size={16} aria-hidden="true" />
                       {t(sourceNames[source])}
-                    </span>
+                      <Check className="energy-source-toggle__check" size={14} aria-hidden="true" />
+                    </button>
                   </th>
                   <td>
                     <StatusBadge tone={classification === 'Clean' ? 'success' : 'neutral'}>
@@ -371,8 +435,9 @@ export function EnergyMix() {
   const { firstDay, report, error, retry } = useEnergy();
   const [day, setDay] = useState('');
   const [source, setSource] = useState('');
-  const [chart, setChart] = useState('stacked');
+  const [chart, setChart] = useState(defaultChart);
   const [quickFilter, setQuickFilter] = useState('');
+  const [chartSources, setChartSources] = useState<EnergySource[]>([]);
   const days = dayLabels.flatMap((label, index) => {
     const date = shiftDay(firstDay, index);
     const entry = report?.days.find((item) => item.day === date);
@@ -383,12 +448,21 @@ export function EnergyMix() {
   const selectedSources = sources.filter((entry) =>
     source ? source === entry : !quickFilter || category(entry) === quickFilter,
   );
+  const chartSelection = selectedSources.filter((entry) => chartSources.includes(entry));
+
+  function toggleChartSource(entry: EnergySource) {
+    setChart((current) => (current === 'clean' ? defaultChart : current));
+    setChartSources((previous) =>
+      previous.includes(entry) ? previous.filter((item) => item !== entry) : [...previous, entry],
+    );
+  }
 
   function reset() {
     setDay('');
     setSource('');
-    setChart('stacked');
+    setChart(defaultChart);
     setQuickFilter('');
+    setChartSources([]);
   }
 
   return (
@@ -409,6 +483,7 @@ export function EnergyMix() {
           onChange={(value) => {
             setSource(value);
             setQuickFilter('');
+            setChartSources([]);
           }}
         >
           <option value="">{t('Energy source: All ({count})', { count: sources.length })}</option>
@@ -418,8 +493,16 @@ export function EnergyMix() {
             </option>
           ))}
         </Select>
-        <Select label={t('Chart type')} value={chart} onChange={setChart}>
+        <Select
+          label={t('Chart type')}
+          value={chart}
+          onChange={(value) => {
+            setChart(value);
+            if (value === 'clean') setChartSources([]);
+          }}
+        >
           <option value="stacked">{t('Chart type: Stacked bar')}</option>
+          <option value="area">{t('Chart type: Stacked area')}</option>
           <option value="clean">{t('Chart type: Clean energy')}</option>
         </Select>
         <Select
@@ -428,6 +511,7 @@ export function EnergyMix() {
           onChange={(value) => {
             setQuickFilter(value);
             setSource('');
+            setChartSources([]);
           }}
         >
           <option value="">{t('Quick filters')}</option>
@@ -446,10 +530,17 @@ export function EnergyMix() {
           <MixChart
             report={report}
             days={visibleDays}
-            selectedSources={selectedSources}
-            cleanOnly={chart === 'clean'}
+            selectedSources={chartSelection.length ? chartSelection : selectedSources}
+            chart={chart}
+            individualSources={chartSelection.length > 0}
           />
-          <MixTable report={report} days={visibleDays} selectedSources={selectedSources} />
+          <MixTable
+            report={report}
+            days={visibleDays}
+            selectedSources={selectedSources}
+            chartSources={chartSelection}
+            onToggleSource={toggleChartSource}
+          />
         </>
       )}
       {report && !visibleDays.some(({ entry }) => entry.mix !== null) && (

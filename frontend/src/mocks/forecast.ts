@@ -87,11 +87,12 @@ function averageMix(intervals: readonly GenerationMix[]): GenerationMix | null {
   return total;
 }
 
-function cleanIntervals(forecast: ReturnType<typeof buildForecast>) {
+function forecastIntervals(forecast: ReturnType<typeof buildForecast>) {
   return forecast.flatMap(({ intervals }) =>
     intervals.map(({ start, mix }) => ({
       start: isoInstant(start),
       clean: mix ? cleanShare(mix) : null,
+      mix,
     })),
   );
 }
@@ -121,7 +122,7 @@ export function getMockMix(firstDay: string): EnergyMixReport {
     days,
     average: averageMix(reported),
     cleanestDay: cleanest?.day ?? null,
-    intervals: cleanIntervals(forecast),
+    intervals: forecastIntervals(forecast),
   };
 }
 
@@ -153,7 +154,7 @@ export function findMockWindows(
 ): ChargingWindow[] {
   const chosen: ChargingWindow[] = [];
   for (const window of rankChargingWindows(
-    cleanIntervals(buildForecast(firstDay)),
+    forecastIntervals(buildForecast(firstDay)),
     range,
     duration,
   )) {

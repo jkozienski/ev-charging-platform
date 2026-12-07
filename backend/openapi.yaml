@@ -532,6 +532,9 @@ components:
                 format: date-time
               clean:
                 $ref: '#/components/schemas/Percentage'
+              mix:
+                description: Percentage shares by generation source for the half-hour interval.
+                $ref: '#/components/schemas/GenerationMix'
         forecast:
           $ref: '#/components/schemas/ForecastFreshness'
     ForecastFreshness:

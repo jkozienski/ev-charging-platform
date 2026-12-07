@@ -71,6 +71,7 @@ test('serves the frontend contract and marks stale fallback with the original re
   assert.equal(fresh.forecast.status, 'fresh');
   assert.equal(fresh.forecast.ageSeconds, 0);
   assert.equal(fresh.intervals[0].start, '2026-12-05T00:00:00.000Z');
+  assert.deepEqual(fresh.intervals[0].mix, fresh.days[0].mix);
   assert.equal((await request(url)).status, 200);
   assert.equal(loads, 1);
 

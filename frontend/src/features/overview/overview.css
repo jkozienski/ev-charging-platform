@@ -83,6 +83,18 @@
   background: var(--color-success-surface);
 }
 
+.overview-chart__now-key {
+  block-size: 0.75rem;
+  inline-size: 2px;
+  background: var(--color-error);
+}
+
+.overview-chart__now {
+  stroke: var(--color-error);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
 .overview-chart__grid,
 .overview-chart__separator {
   stroke: var(--color-border);

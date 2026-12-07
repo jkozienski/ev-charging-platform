@@ -6,8 +6,8 @@ import type {
 import { sources } from '../../features/energy/models';
 import type {
   ChargingWindow,
-  CleanInterval,
   DayMix,
+  EnergyMixInterval,
   EnergyMixReport,
   GenerationMix,
 } from '../../features/energy/models';
@@ -93,8 +93,13 @@ function daily(value: unknown): value is DayMix {
     (value.coverage === undefined || coverage(value.coverage))
   );
 }
-function interval(value: unknown): value is CleanInterval {
-  return record(value) && timestamp(value.start) && nullable(percentage)(value.clean);
+function interval(value: unknown): value is EnergyMixInterval {
+  return (
+    record(value) &&
+    timestamp(value.start) &&
+    nullable(percentage)(value.clean) &&
+    (value.mix === undefined || nullable(mix)(value.mix))
+  );
 }
 function chargingWindow(value: unknown): value is ChargingWindow {
   if (!record(value) || !period(value) || !percentage(value.clean)) return false;

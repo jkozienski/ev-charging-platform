@@ -70,6 +70,22 @@ it('distinguishes an empty forecast day from zero clean energy and restores the 
   expect(getMix).toHaveBeenCalledTimes(1);
 });
 
+it('shows daily averages when the API has no half-hourly source breakdown', async () => {
+  const report = getMockMix(today);
+  getMix.mockResolvedValue({
+    ...report,
+    intervals: report.intervals.map(({ start, clean }) => ({ start, clean })),
+  });
+  renderMix();
+
+  fireEvent.change(screen.getByRole('combobox', { name: 'Chart type' }), {
+    target: { value: 'area' },
+  });
+  const chart = await screen.findByRole('region', { name: /Generation mix comparison/ });
+  expect(within(chart).getAllByRole('img')).toHaveLength(3);
+  expect(within(chart).getByText(/Half-hourly fuel shares are unavailable/)).toBeTruthy();
+});
+
 it('loads the forecast again after a recoverable error', async () => {
   getMix
     .mockRejectedValueOnce(new Error('Forecast unavailable'))

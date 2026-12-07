@@ -42,13 +42,17 @@ export interface EnergyMixReport {
   days: readonly DayMix[];
   average: GenerationMix | null;
   cleanestDay: string | null;
-  intervals: readonly CleanInterval[];
+  intervals: readonly EnergyMixInterval[];
   forecast?: ForecastFreshness;
 }
 
 export interface CleanInterval {
   start: string;
   clean: number | null;
+}
+
+export interface EnergyMixInterval extends CleanInterval {
+  mix?: GenerationMix | null;
 }
 
 export interface ChargingWindow {

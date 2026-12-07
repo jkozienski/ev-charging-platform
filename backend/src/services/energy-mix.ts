@@ -45,6 +45,7 @@ export function summarizeEnergyMix(
     intervals: intervals.map(({ start, mix }) => ({
       start: isoInstant(start),
       clean: cleanShare(mix),
+      mix,
     })),
   };
 }

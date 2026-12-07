@@ -80,6 +80,7 @@ export const polish = {
   'Energy source: All ({count})': 'Źródło energii: wszystkie ({count})',
   'Chart type': 'Typ wykresu',
   'Chart type: Stacked bar': 'Wykres: słupkowy skumulowany',
+  'Chart type: Stacked area': 'Wykres: obszarowy skumulowany',
   'Chart type: Clean energy': 'Wykres: czysta energia',
   'Quick filters': 'Szybkie filtry',
   'Reset filters': 'Wyczyść filtry',
@@ -99,6 +100,12 @@ export const polish = {
   'Nuclear / Biomass': 'Jądrowa / biomasa',
   'Gas / Coal / Imports / Other': 'Gaz / węgiel / import / inne',
   'Generation mix comparison': 'Porównanie miksu energetycznego',
+  'Energy generation forecast': 'Prognoza miksu energetycznego',
+  'Half-hourly energy mix.': 'Miks energetyczny w przedziałach półgodzinnych.',
+  'Half-hourly stacked generation mix chart':
+    'Skumulowany wykres miksu energetycznego w przedziałach półgodzinnych',
+  'Half-hourly fuel shares are unavailable. Showing daily averages.':
+    'Brak półgodzinnych udziałów źródeł energii. Wykres pokazuje średnie dzienne.',
   'Clean energy comparison': 'Porównanie czystej energii',
   Incomplete: 'Niepełna prognoza',
   'No forecast data': 'Brak danych prognozy',

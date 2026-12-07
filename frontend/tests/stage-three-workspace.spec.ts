@@ -9,9 +9,11 @@ test('overview combines the forecast, incomplete coverage and upcoming demo rese
 }) => {
   await page.goto('/overview');
   await expect(page.getByRole('heading', { name: 'Energy Overview' })).toBeVisible();
-  await expect(
-    page.getByRole('img', { name: 'Half-hourly clean energy forecast chart' }),
-  ).toBeVisible();
+  const chart = page.getByRole('img', { name: 'Half-hourly clean energy forecast chart' });
+  await expect(chart).toBeVisible();
+  const currentTime = chart.locator('.overview-chart__now');
+  await expect(currentTime.locator('title')).toHaveText(/Current time · .*12:07/);
+  expect(Number(await currentTime.getAttribute('x1'))).toBeCloseTo(43 + (727 / 4320) * 805);
   await expect(
     page.getByRole('paragraph').filter({ hasText: 'Missing forecast intervals: 1' }),
   ).toBeVisible();
