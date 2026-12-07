@@ -2,6 +2,8 @@
 
 The planner shows the UK electricity generation forecast, finds the cleanest charging windows, and manages station reservations. The workspace uses React and Vite. Its Express API stores stations and reservations in PostgreSQL.
 
+[Open the live EV Charging Planner](https://ev-charging-platform-omega.vercel.app/)
+
 See the [backend setup](backend/README.md) for Neon, migrations, and seed data, and the [frontend setup](frontend/README.md) for local demo and REST modes.
 
 ## Additional Features Beyond the Recruitment Requirements
@@ -86,3 +88,21 @@ The [CI workflow](.github/workflows/ci.yml) starts a PostgreSQL service for each
 - Reservation writes require JSON of at most 8 KB and accept only identity encoding. Browser origins are allowlisted. Cross-site requests without an Origin header are rejected. Cancellation requires the owning unexpired session. Production adds HTTPS-only host cookies and HSTS.
 - Requests are limited per client IP and API process. The API accepts 120 requests per minute, including up to 20 reservation writes. Successful CORS preflights and readiness checks have separate handling. HTTP 429 responses provide a retry delay. Configure only the proxy IP addresses you control in `TRUST_PROXY` when deploying behind a reverse proxy.
 - Carbon Intensity reads use per-attempt timeouts, bounded retries, shared in-flight requests, and a 30-second cooldown after a failed refresh. An eligible stale forecast retains its original retrieval timestamp. PostgreSQL reservation writes retry once after a confirmed serialization failure or deadlock. An interrupted write with an unknown outcome is resolved by refreshing the schedule.
+
+## Screenshots
+
+### Energy Overview
+
+![Energy Overview dashboard](docs/overview.png)
+
+### Energy Mix
+
+![Energy Mix charts and source breakdown](docs/energy_mix.png)
+
+### Charge by Departure
+
+![Charge by Departure planner](docs/charge_by_departure.png)
+
+### Create Reservation
+
+![Create Reservation dialog](docs/create_reservation.png)
