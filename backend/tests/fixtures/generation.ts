@@ -22,3 +22,10 @@ export function generationRow(start: number, mix = completeMix, end = start + ha
     generationmix: fuels.map((fuel) => ({ fuel, perc: mix[fuel] })),
   };
 }
+export function carbonRow(start: number, forecast: number | null) {
+  return {
+    from: new Date(start).toISOString(),
+    to: new Date(start + halfHourMs).toISOString(),
+    intensity: { forecast, actual: 555 },
+  };
+}

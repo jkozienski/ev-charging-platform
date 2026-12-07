@@ -77,6 +77,32 @@ const problems = {
     title: 'Unprocessable Content',
     detail: 'No consecutive forecast window is available for this duration and date range.',
   },
+  INVALID_CHARGING_PLAN: {
+    status: 400,
+    title: 'Bad Request',
+    detail:
+      'Provide a station, positive battery capacity, increasing charge levels from 0 to 100, and a future departure timestamp with an offset.',
+  },
+  CHARGING_PLAN_BODY_TOO_LARGE: {
+    status: 413,
+    title: 'Content Too Large',
+    detail: 'The charging plan request body exceeds 8 KB.',
+  },
+  CHARGING_PLAN_MEDIA_TYPE: {
+    status: 415,
+    title: 'Unsupported Media Type',
+    detail: 'Send the charging plan as uncompressed JSON.',
+  },
+  CHARGING_PLAN_POWER_UNAVAILABLE: {
+    status: 422,
+    title: 'Unprocessable Content',
+    detail: 'The selected station has no valid charging power.',
+  },
+  CHARGING_PLAN_DURATION_UNSUPPORTED: {
+    status: 422,
+    title: 'Unprocessable Content',
+    detail: 'The required charging time exceeds the six-hour booking limit.',
+  },
   FORECAST_BAD_GATEWAY: {
     status: 502,
     title: 'Bad Gateway',

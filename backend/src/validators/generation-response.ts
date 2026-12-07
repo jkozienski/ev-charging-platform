@@ -1,8 +1,18 @@
 import { Temporal } from '@js-temporal/polyfill';
 import { ForecastSourceError } from '../errors/forecast-error.ts';
 import { fuels } from '../types/forecast.ts';
-import type { ForecastInterval, ForecastRange, Fuel, GenerationMix } from '../types/forecast.ts';
-import { isForecastSlot, uniqueForecastSlots } from '../utils/forecast-intervals.ts';
+import type {
+  CarbonForecastInterval,
+  ForecastInterval,
+  ForecastRange,
+  Fuel,
+  GenerationMix,
+} from '../types/forecast.ts';
+import {
+  deduplicateForecastSlots,
+  isForecastSlot,
+  uniqueForecastSlots,
+} from '../utils/forecast-intervals.ts';
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -55,4 +65,26 @@ export function normalizeGeneration(value: unknown, range: ForecastRange): Forec
     if (isForecastSlot(slot, range)) slots.push({ ...slot, mix: readMix(row.generationmix) });
   }
   return uniqueForecastSlots(slots);
+}
+
+export function normalizeCarbonForecast(value: unknown, range: ForecastRange) {
+  if (!record(value) || !Array.isArray(value.data)) invalid();
+  const slots: CarbonForecastInterval[] = [];
+  for (const row of value.data as unknown[]) {
+    if (!record(row)) invalid();
+    const slot = { start: timestamp(row.from), end: timestamp(row.to) };
+    const forecast = record(row.intensity) ? row.intensity.forecast : undefined;
+    if (
+      isForecastSlot(slot, range) &&
+      typeof forecast === 'number' &&
+      Number.isFinite(forecast) &&
+      forecast >= 0
+    ) {
+      slots.push({ ...slot, gramsPerKWh: forecast });
+    }
+  }
+  return deduplicateForecastSlots(
+    slots,
+    (first, second) => first.gramsPerKWh !== second.gramsPerKWh,
+  );
 }

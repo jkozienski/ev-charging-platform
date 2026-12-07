@@ -27,6 +27,7 @@ The migration tracks applied SQL files in `public.schema_migrations` and uses a 
 | `CARBON_INTENSITY_TIMEOUT_MS`    | Timeout per upstream attempt, including the response body. Defaults to `5000`.                                                                                                  |
 | `FORECAST_CACHE_TTL_SECONDS`     | Fresh cache lifetime after a successful retrieval. Defaults to `1800`.                                                                                                          |
 | `FORECAST_CACHE_MAX_AGE_SECONDS` | Maximum age for stale fallback. Defaults to `7200`. Set it equal to the TTL to disable stale fallback.                                                                          |
+| `CHARGING_EFFICIENCY`            | Fraction of grid energy delivered to the battery in the departure planner. Defaults to `0.90` and accepts values greater than 0 through 1.                                      |
 
 Use the exact browser origin in `CORS_ORIGINS`, including the port when it is non-default. Run `npm run build` followed by `npm start` to start the compiled API.
 
@@ -67,6 +68,30 @@ The client retries transient network errors, attempt timeouts, HTTP 429, and HTT
 The energy mix and optimizer use the same forecast cache. The query accepts tomorrow, the day after tomorrow, or both, with an exclusive `endDate` in `Europe/London`. Optimization uses UTC timestamps and a sliding sum of twice as many half-hour slots as requested hours. Each gap resets the sum. A window may cross midnight or a clock change while still covering the requested elapsed duration.
 
 The highest average clean-energy share ranks first, with ties going to the earliest start. The API also returns up to three ranked, non-overlapping alternatives for the planner, along with coverage for the selected range and forecast freshness. The frontend shows the no-window response as its empty state. Upstream failures retain their separate error responses.
+
+## Charge by Departure
+
+Send a JSON request to `POST /api/charging-plans/recommendations` with a station ID, battery capacity in kWh, current and target charge percentages, and a future ISO 8601 departure time with an explicit UTC offset.
+
+```json
+{
+  "stationId": "EV-001",
+  "batteryCapacityKWh": 75,
+  "currentSoC": 20,
+  "targetSoC": 80,
+  "departureTime": "2026-12-08T07:00:00Z"
+}
+```
+
+Battery energy is capacity × (target − current) ÷ 100. Grid energy is battery energy divided by charging efficiency. Estimated active charging time is grid energy divided by the station’s rated power. The reserved duration rounds up to whole hours within the existing one-to-six-hour limit. Actual charging depends on vehicle limits, temperature and the charging curve. The model assumes constant rated power and a fixed efficiency.
+
+The planner checks half-hour starts at the selected station. The full reservation must fit before departure and have complete carbon forecast coverage. Active bookings and maintenance block candidates. The earliest result has the first estimated completion time. The lower-emission result minimizes forecast emissions and uses the earliest completion to break ties.
+
+GB national intensity is read from the provider’s separate `/intensity/{from}/{to}` forecast endpoint. The calculation multiplies grid energy used in each active interval, including any fractional interval, by forecast gCO₂/kWh and sums the result in kg CO₂. The average intensity is energy-weighted. Clean-energy share is optional and comes from the existing generation forecast. All emissions and savings are estimates. [NESO forecast API](https://carbon-intensity.github.io/api-definitions/#get-intensity-from-to)
+
+The response includes the charging estimate, forecast horizon and coverage, both recommendations, and estimated savings when there is a reduction. A `200` with a reason and null recommendations indicates insufficient time, no available booking, or incomplete coverage. The service uses the existing 48-hour horizon and only evaluates periods with reported data. A departure beyond that horizon can still receive a recommendation inside it. Provider failures use the usual forecast problem responses, and stale data is identified in the response. [OpenAPI request and response schemas](openapi.yaml)
+
+Planning does not create a reservation. The booking dialog fills in the station and period, and `POST /api/reservations` rechecks availability when the user confirms. Automated tests cover charging estimates, fractional intervals, forecast gaps, time zones, ranking and API validation. The full-stack browser test checks that a confirmed booking persists in PostgreSQL and changes subsequent recommendations.
 
 ## Reservations and anonymous sessions
 

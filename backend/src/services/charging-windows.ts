@@ -1,11 +1,12 @@
 import { InvalidChargingWindowQueryError } from '../errors/charging-window-error.ts';
 import { isoInstant, londonDate, londonMidnight } from '../utils/london-time.ts';
 import { isChargingDuration } from '../types/charging-duration.ts';
+import type { ForecastInterval } from '../types/forecast.ts';
 import { optimizeCharging } from './charging-optimizer.ts';
 import type { createForecastService } from './forecast.ts';
 
 export function createChargingWindowService(
-  { getForecast }: Pick<ReturnType<typeof createForecastService>, 'getForecast'>,
+  { getForecast }: Pick<ReturnType<typeof createForecastService<ForecastInterval>>, 'getForecast'>,
   clock: () => number = Date.now,
 ) {
   return async function findChargingWindows(startDate: string, endDate: string, duration: number) {

@@ -36,6 +36,8 @@ function toReservation(row: ReservationRow): Reservation {
 // $1 is the station ID and $2/$3 are the requested period in both queries.
 const maintenanceOverlaps = `s.maintenance_start IS NOT NULL AND
   tstzrange(s.maintenance_start, s.maintenance_end, '[)') && tstzrange($2, $3, '[)')`;
+const reservationOverlaps = `r.cancelled_at IS NULL
+  AND tstzrange(r.starts_at, r.ends_at, '[)') && tstzrange($2, $3, '[)')`;
 
 export async function retryRolledBackWrite<T>(write: () => Promise<T>): Promise<T> {
   try {
@@ -107,8 +109,7 @@ export function createReservationRepository(database: Pick<Pool, 'query'>) {
         SELECT CASE
           WHEN ${maintenanceOverlaps} THEN 'unavailable'
           WHEN EXISTS (
-            SELECT 1 FROM reservations r WHERE r.station_id = s.id AND r.cancelled_at IS NULL
-              AND tstzrange(r.starts_at, r.ends_at, '[)') && tstzrange($2, $3, '[)')
+            SELECT 1 FROM reservations r WHERE r.station_id = s.id AND ${reservationOverlaps}
           ) THEN 'occupied'
           ELSE 'available'
         END AS availability
@@ -117,6 +118,21 @@ export function createReservationRepository(database: Pick<Pool, 'query'>) {
         [stationId, new Date(start), new Date(end)],
       );
       return rows[0]?.availability;
+    },
+
+    async blockingPeriods({ stationId, start, end }: BookingPeriod) {
+      const { rows } = await query<{ starts_at: Date; ends_at: Date }>(
+        `SELECT r.starts_at, r.ends_at FROM reservations r
+          WHERE r.station_id = $1 AND ${reservationOverlaps}
+          UNION ALL
+          SELECT s.maintenance_start, s.maintenance_end FROM charging_stations s
+          WHERE s.id = $1 AND ${maintenanceOverlaps}`,
+        [stationId, new Date(start), new Date(end)],
+      );
+      return rows.map(({ starts_at, ends_at }) => ({
+        start: starts_at.getTime(),
+        end: ends_at.getTime(),
+      }));
     },
 
     async create(

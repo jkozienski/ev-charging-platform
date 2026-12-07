@@ -3,6 +3,7 @@ import type { WorkspaceServices } from '../contracts';
 import { ApiError, createClient } from './client';
 import {
   readAvailability,
+  readDeparturePlan,
   readReservation,
   readReservations,
   readSnapshot,
@@ -17,6 +18,17 @@ export function createRestServices(baseUrl: string, fetcher?: typeof fetch): Wor
 
   return {
     forecasts: {
+      async planDeparture(input, signal) {
+        return readDeparturePlan(
+          await request('charging-plans/recommendations', {
+            method: 'POST',
+            body: input,
+            signal,
+            credentials: 'omit',
+          }),
+          input,
+        );
+      },
       async getMix(firstDay, signal) {
         return readSnapshot(
           await request('energy-mix', { query: { startDate: firstDay }, signal }),

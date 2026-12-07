@@ -170,6 +170,50 @@ paths:
           $ref: '#/components/responses/Problem'
         '429':
           $ref: '#/components/responses/RateLimited'
+  /charging-plans/recommendations:
+    post:
+      summary: Compare charging windows for one station before departure
+      description: >
+        Checks half-hour starts within the forecast horizon and rounds the booking
+        up to whole hours. Each window must fit before departure and have complete
+        carbon forecast coverage. This request does not reserve the station.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DepartureRequest'
+      responses:
+        '200':
+          description: The charging estimate and recommendations, or a reason no window was found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeparturePlan'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '413':
+          $ref: '#/components/responses/Problem'
+        '415':
+          $ref: '#/components/responses/Problem'
+        '422':
+          description: The station has no usable power rating or charging exceeds the booking limit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '500':
+          $ref: '#/components/responses/Problem'
+        '502':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+        '504':
+          $ref: '#/components/responses/Problem'
   /reservations:
     get:
       summary: List owned reservations or the public schedule
@@ -290,6 +334,149 @@ components:
       name: __Host-ev-reservation-session
       description: On local HTTP the development cookie is named ev-reservation-session.
   schemas:
+    DepartureRequest:
+      type: object
+      additionalProperties: false
+      required: [stationId, batteryCapacityKWh, currentSoC, targetSoC, departureTime]
+      properties:
+        stationId:
+          type: string
+          pattern: '^[a-zA-Z0-9][a-zA-Z0-9_-]*$'
+        batteryCapacityKWh:
+          type: number
+          exclusiveMinimum: 0
+        currentSoC:
+          type: number
+          minimum: 0
+          maximum: 100
+        targetSoC:
+          description: Must exceed currentSoC.
+          type: number
+          minimum: 0
+          maximum: 100
+        departureTime:
+          description: Future instant with an explicit UTC offset or Z.
+          type: string
+          format: date-time
+    DeparturePlan:
+      type: object
+      required:
+        [
+          stationId,
+          estimate,
+          horizonEnd,
+          beyondHorizon,
+          earliest,
+          lowestCarbon,
+          reason,
+          savings,
+          forecast,
+        ]
+      properties:
+        stationId:
+          type: string
+        estimate:
+          type: object
+          required:
+            [powerKW, efficiency, batteryEnergyKWh, gridEnergyKWh, chargingHours, reservationHours]
+          properties:
+            powerKW:
+              type: number
+              exclusiveMinimum: 0
+            efficiency:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 1
+            batteryEnergyKWh:
+              type: number
+              exclusiveMinimum: 0
+            gridEnergyKWh:
+              type: number
+              exclusiveMinimum: 0
+            chargingHours:
+              description: Estimated active charging hours at constant station power.
+              type: number
+              exclusiveMinimum: 0
+            reservationHours:
+              type: integer
+              minimum: 1
+              maximum: 6
+        horizonEnd:
+          type: string
+          format: date-time
+        beyondHorizon:
+          type: boolean
+        earliest:
+          oneOf:
+            - $ref: '#/components/schemas/DepartureWindow'
+            - type: 'null'
+        lowestCarbon:
+          description: Can match earliest when both strategies select the same window.
+          oneOf:
+            - $ref: '#/components/schemas/DepartureWindow'
+            - type: 'null'
+        reason:
+          enum: [insufficient-time, no-availability, forecast-coverage, null]
+        savings:
+          description: Estimated savings relative to the earliest option, or null when no reduction is available.
+          type: [object, 'null']
+          required: [kg, percent]
+          properties:
+            kg:
+              type: number
+              exclusiveMinimum: 0
+            percent:
+              type: number
+              exclusiveMinimum: 0
+              maximum: 100
+        forecast:
+          description: Carbon intensity forecast coverage within the search range, or null when no forecast is consulted.
+          oneOf:
+            - allOf:
+                - $ref: '#/components/schemas/ForecastFreshness'
+                - type: object
+                  required: [coverage, reportedIntervals, expectedIntervals]
+                  properties:
+                    coverage:
+                      $ref: '#/components/schemas/ForecastCoverage'
+                    reportedIntervals:
+                      type: integer
+                      minimum: 0
+                    expectedIntervals:
+                      type: integer
+                      minimum: 1
+            - type: 'null'
+    DepartureWindow:
+      type: object
+      required:
+        [start, completeAt, end, emissionsKg, averageCarbonIntensity, clean, timeBeforeDepartureMs]
+      properties:
+        start:
+          type: string
+          format: date-time
+        completeAt:
+          description: Estimated completion of active charging.
+          type: string
+          format: date-time
+        end:
+          description: End of the full reservation.
+          type: string
+          format: date-time
+        emissionsKg:
+          description: Estimated kg CO₂ from active charging including losses.
+          type: number
+          minimum: 0
+        averageCarbonIntensity:
+          description: Energy-weighted forecast gCO₂/kWh.
+          type: number
+          minimum: 0
+        clean:
+          description: Energy-weighted clean share when generation mix covers the active charging period.
+          $ref: '#/components/schemas/Percentage'
+        timeBeforeDepartureMs:
+          description: Elapsed milliseconds from estimated completion to the departure deadline.
+          type: integer
+          minimum: 0
     ChargingDuration:
       type: integer
       minimum: 1
@@ -515,6 +702,11 @@ components:
             - INVALID_FORECAST_DATE
             - INVALID_CHARGING_WINDOW_QUERY
             - NO_CHARGING_WINDOW
+            - INVALID_CHARGING_PLAN
+            - CHARGING_PLAN_BODY_TOO_LARGE
+            - CHARGING_PLAN_MEDIA_TYPE
+            - CHARGING_PLAN_POWER_UNAVAILABLE
+            - CHARGING_PLAN_DURATION_UNSUPPORTED
             - FORECAST_BAD_GATEWAY
             - FORECAST_UNAVAILABLE
             - FORECAST_TIMEOUT

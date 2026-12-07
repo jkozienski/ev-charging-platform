@@ -22,6 +22,10 @@ export interface ForecastInterval extends ForecastRange {
   mix: GenerationMix;
 }
 
+export interface CarbonForecastInterval extends ForecastRange {
+  gramsPerKWh: number;
+}
+
 export function cleanShare(mix: GenerationMix): number {
   return Math.min(
     100,

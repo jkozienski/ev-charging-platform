@@ -1,19 +1,19 @@
 import { ForecastSourceError } from '../errors/forecast-error.ts';
-import type { ForecastInterval, ForecastRange } from '../types/forecast.ts';
+import type { ForecastRange } from '../types/forecast.ts';
 
-interface ForecastEntry {
-  intervals: readonly ForecastInterval[];
+interface ForecastEntry<Slot> {
+  intervals: readonly Slot[];
   fetchedAt: number;
 }
 
-interface CacheResult extends ForecastEntry {
+interface CacheResult<Slot> extends ForecastEntry<Slot> {
   status: 'fresh' | 'stale';
 }
 
-interface CacheSlot {
+interface CacheSlot<Slot> {
   key: string;
-  entry?: ForecastEntry;
-  pending?: Promise<CacheResult>;
+  entry?: ForecastEntry<Slot>;
+  pending?: Promise<CacheResult<Slot>>;
   failure?: { error: ForecastSourceError; retryAt: number };
 }
 
@@ -24,20 +24,23 @@ export interface ForecastCacheOptions {
   maxStaleAgeMs: number;
 }
 
-export function createForecastCache(
-  load: (range: ForecastRange) => Promise<readonly ForecastInterval[]>,
+export function createForecastCache<Slot>(
+  load: (range: ForecastRange) => Promise<readonly Slot[]>,
   { ttlMs, maxStaleAgeMs }: ForecastCacheOptions,
   clock: () => number = Date.now,
 ) {
-  let slot: CacheSlot | undefined;
+  let slot: CacheSlot<Slot> | undefined;
 
-  function recover(active: CacheSlot, error: ForecastSourceError): CacheResult {
+  function recover(active: CacheSlot<Slot>, error: ForecastSourceError): CacheResult<Slot> {
     const entry = active.entry;
     if (entry && clock() - entry.fetchedAt < maxStaleAgeMs) return { ...entry, status: 'stale' };
     throw error;
   }
 
-  async function refresh(active: CacheSlot, range: ForecastRange): Promise<CacheResult> {
+  async function refresh(
+    active: CacheSlot<Slot>,
+    range: ForecastRange,
+  ): Promise<CacheResult<Slot>> {
     try {
       const intervals = await load(range);
       active.entry = { intervals, fetchedAt: clock() };
@@ -51,7 +54,7 @@ export function createForecastCache(
   }
 
   return {
-    async get(range: ForecastRange): Promise<CacheResult> {
+    async get(range: ForecastRange): Promise<CacheResult<Slot>> {
       const key = `${range.start}/${range.end}`;
       if (slot?.key !== key) slot = { key };
       const active = slot;

@@ -4,14 +4,14 @@ import { ForecastSourceError, InvalidForecastDateError } from '../errors/forecas
 import type { ForecastInterval, ForecastRange } from '../types/forecast.ts';
 import { forecastHorizon, isoInstant, londonDate, londonMidnight } from '../utils/london-time.ts';
 
-export function createForecastService(
-  fetchGeneration: (range: ForecastRange) => Promise<readonly ForecastInterval[]>,
+export function createForecastService<Slot extends ForecastRange = ForecastInterval>(
+  fetchIntervals: (range: ForecastRange) => Promise<readonly Slot[]>,
   options: ForecastCacheOptions,
   clock: () => number = Date.now,
 ) {
   const cache = createForecastCache(
     async (range) => {
-      const intervals = await fetchGeneration(range);
+      const intervals = await fetchIntervals(range);
       if (!intervals.some(({ end }) => end <= forecastHorizon(clock()))) {
         throw new ForecastSourceError('unavailable');
       }

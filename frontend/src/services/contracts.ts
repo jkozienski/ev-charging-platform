@@ -1,3 +1,4 @@
+import type { DeparturePlan, DepartureRequest } from '../features/charging-planner/departure-model';
 import type { ChargingWindow, EnergyMixReport, ForecastRange } from '../features/energy/models';
 import type {
   Availability,
@@ -21,6 +22,7 @@ export interface ReservationChange {
 export type CancellationChange = Partial<ReservationChange>;
 
 export interface ForecastService {
+  planDeparture?(input: DepartureRequest, signal?: AbortSignal): Promise<DeparturePlan>;
   getMix(firstDay: string, signal?: AbortSignal): Promise<EnergyMixReport>;
   findWindows(
     range: ForecastRange,

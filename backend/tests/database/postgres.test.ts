@@ -49,6 +49,7 @@ test(
                   listStations: createStationService(createStationRepository(client)),
                   getEnergyMix: async () => assert.fail('Unexpected forecast query'),
                   findChargingWindows: async () => assert.fail('Unexpected optimizer query'),
+                  recommendDeparture: async () => assert.fail('Unexpected departure plan'),
                   reservations: unusedReservations,
                   logger: () => {},
                 }),

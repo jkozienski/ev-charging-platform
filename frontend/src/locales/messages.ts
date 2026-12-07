@@ -297,6 +297,66 @@ export const polish = {
   'Charging reservation {id}': 'Rezerwacja ładowania {id}',
   'Demo charging reservation {id}': 'Rezerwacja demonstracyjna {id}',
   'REST API': 'REST API',
+  'Planning mode': 'Tryb planowania',
+  'Charge by Duration': 'Ładowanie według czasu',
+  'Charge by Departure': 'Naładuj do wyjazdu',
+  'Battery capacity (kWh)': 'Pojemność akumulatora (kWh)',
+  'Use the battery capacity listed for your vehicle.':
+    'Podaj pojemność akumulatora podaną dla Twojego pojazdu.',
+  'Current battery charge (%)': 'Aktualny poziom naładowania (%)',
+  'Target battery charge (%)': 'Docelowy poziom naładowania (%)',
+  'Departure date': 'Data wyjazdu',
+  'Departure time': 'Godzina wyjazdu',
+  'The entire reservation must end before or at departure.':
+    'Cała rezerwacja musi zakończyć się najpóźniej w chwili wyjazdu.',
+  'Compare charging windows': 'Porównaj terminy ładowania',
+  'Departure charging recommendations': 'Rekomendacje ładowania przed wyjazdem',
+  'Charging estimate': 'Szacunkowe parametry ładowania',
+  'Required battery energy': 'Energia potrzebna w akumulatorze',
+  'Estimated grid energy': 'Szacowana energia pobrana z sieci',
+  'Estimated charging duration': 'Szacowany czas ładowania',
+  'Reservation duration': 'Czas rezerwacji',
+  'Estimate assumes constant station power and {efficiency} charging efficiency. Vehicle limits, temperature and charging curves may affect actual charging time.':
+    'Szacunek zakłada stałą moc stacji i sprawność ładowania na poziomie {efficiency}. Rzeczywisty czas ładowania zależy od ograniczeń pojazdu, temperatury i krzywej ładowania.',
+  'Earliest Charging': 'Najszybciej',
+  'Lower Carbon Emissions': 'Z niższą emisją',
+  'Estimated charging completion': 'Szacowany koniec ładowania',
+  'Reservation end': 'Koniec rezerwacji',
+  'Estimated emissions': 'Szacowana emisja',
+  'Average forecast carbon intensity': 'Średnia prognozowana intensywność emisji',
+  'Time before departure': 'Zapas czasu do wyjazdu',
+  'Estimated savings: {kg} kg CO₂ ({percent} less than the earliest option).':
+    'Szacowana oszczędność: {kg} kg CO₂ ({percent} mniej niż przy najwcześniejszym terminie).',
+  'The earliest available window also has the lowest estimated emissions.':
+    'Najwcześniejszy dostępny termin ma również najniższą szacowaną emisję.',
+  'Reserve charging': 'Zarezerwuj ładowanie',
+  'This window has started. Request updated recommendations.':
+    'Ten termin już się rozpoczął. Pobierz aktualne rekomendacje.',
+  'Departure is beyond the forecast horizon. Windows were assessed through {time}.':
+    'Wyjazd wykracza poza horyzont prognozy. Sprawdzono terminy do {time}.',
+  'Carbon forecast last retrieved at {time}. Newer data is unavailable.':
+    'Ostatnio pobrano prognozę emisji {time}. Nowsze dane są niedostępne.',
+  'Carbon forecast coverage: {reported} of {expected} intervals.':
+    'Pokrycie prognozy emisji: {reported} z {expected} przedziałów.',
+  'There is not enough time for the full reservation before departure or the forecast limit.':
+    'Przed wyjazdem lub końcem prognozy nie ma czasu na pełną rezerwację.',
+  'The station is booked or under maintenance for every window with complete forecast data.':
+    'We wszystkich terminach z pełną prognozą stacja jest zajęta lub w trakcie konserwacji.',
+  'No window before departure has complete carbon intensity data.':
+    'Żaden termin przed wyjazdem nie ma pełnej prognozy intensywności emisji.',
+  'Enter a positive battery capacity and a higher target charge from 0 to 100%.':
+    'Podaj dodatnią pojemność akumulatora i docelowy poziom naładowania wyższy od aktualnego. Oba poziomy muszą mieścić się w zakresie 0–100%.',
+  'Choose a valid, unambiguous UK departure date and time.':
+    'Wybierz prawidłową, jednoznaczną datę i godzinę wyjazdu według czasu brytyjskiego.',
+  'Choose a departure time in the future.': 'Wybierz termin wyjazdu w przyszłości.',
+  'Check the battery values and choose a future departure.':
+    'Sprawdź dane akumulatora i wybierz termin wyjazdu w przyszłości.',
+  'Charging power is unavailable for this station.': 'Brak danych o mocy ładowania tej stacji.',
+  'The estimated charging time exceeds the six-hour booking limit.':
+    'Szacowany czas ładowania przekracza sześciogodzinny limit rezerwacji.',
+  'Could not plan charging before departure.': 'Nie udało się zaplanować ładowania przed wyjazdem.',
+  'Charge by Departure requires the live carbon intensity forecast. Use REST mode to request a plan.':
+    'Planowanie przed wyjazdem wymaga aktualnej prognozy intensywności emisji. Aby pobrać rekomendacje, użyj trybu REST.',
 } as const;
 
 export type Message = keyof typeof polish;

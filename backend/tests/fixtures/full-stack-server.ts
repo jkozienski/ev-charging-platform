@@ -6,18 +6,22 @@ import { Pool } from 'pg';
 import { createApp } from '../../src/create-app.ts';
 import { readDatabaseUrl } from '../../src/config/environment.ts';
 import { migrateDatabase } from '../../src/config/migrations.ts';
-import { createCarbonIntensityClient } from '../../src/integrations/carbon-intensity.ts';
+import {
+  createCarbonForecastClient,
+  createCarbonIntensityClient,
+} from '../../src/integrations/carbon-intensity.ts';
 import { createStationRepository } from '../../src/repositories/charging-stations.ts';
 import { checkDatabase } from '../../src/repositories/health.ts';
 import { createReservationRepository } from '../../src/repositories/reservations.ts';
 import { seedStations } from '../../src/repositories/seed-stations.ts';
 import { createStationService } from '../../src/services/charging-stations.ts';
 import { createChargingWindowService } from '../../src/services/charging-windows.ts';
+import { createDeparturePlanner } from '../../src/services/departure-planner.ts';
 import { createEnergyMixService } from '../../src/services/energy-mix.ts';
 import { createForecastService } from '../../src/services/forecast.ts';
 import { createReservationService } from '../../src/services/reservations.ts';
 import { halfHourMs, hourMs, londonDate, londonMidnight } from '../../src/utils/london-time.ts';
-import { completeMix, generationRow } from './generation.ts';
+import { carbonRow, completeMix, generationRow } from './generation.ts';
 
 async function serveFixture(dir: string, connectionString: string) {
   const schema = `browser_${randomUUID().replaceAll('-', '')}`;
@@ -45,12 +49,14 @@ async function serveFixture(dir: string, connectionString: string) {
         const now = start + 8 * hourMs;
         const thirdDay = londonMidnight(today.add({ days: 2 }));
         const rows: ReturnType<typeof generationRow>[] = [];
+        const carbonRows: ReturnType<typeof carbonRow>[] = [];
         for (let time = start - halfHourMs; time < thirdDay + 3 * hourMs; time += halfHourMs) {
           const mix =
             time >= thirdDay - hourMs && time < thirdDay + hourMs
               ? { ...completeMix, wind: 55, gas: 5 }
               : completeMix;
           rows.push(generationRow(time, mix));
+          carbonRows.push(carbonRow(time, time >= now + 2 * hourMs ? 50 : 300));
         }
         const client = createCarbonIntensityClient({
           timeoutMs: 5000,
@@ -61,6 +67,14 @@ async function serveFixture(dir: string, connectionString: string) {
           { ttlMs: hourMs, maxStaleAgeMs: 2 * hourMs },
           () => now,
         );
+        const carbon = createForecastService(
+          createCarbonForecastClient({
+            timeoutMs: 5000,
+            fetcher: async () => Response.json({ data: carbonRows }),
+          }),
+          { ttlMs: hourMs, maxStaleAgeMs: 2 * hourMs },
+          () => now,
+        );
         const site = express();
         const server = site.listen(0, '127.0.0.1');
         try {
@@ -68,13 +82,25 @@ async function serveFixture(dir: string, connectionString: string) {
           const address = server.address();
           if (!address || typeof address === 'string') throw new Error('No fixture listener.');
           const url = `http://127.0.0.1:${address.port}`;
+          const listStations = createStationService(createStationRepository(pool));
+          const reservationRepository = createReservationRepository(pool);
           const api = createApp({
             corsOrigins: [url],
             checkDatabase: () => checkDatabase(pool),
-            listStations: createStationService(createStationRepository(pool)),
-            reservations: createReservationService(createReservationRepository(pool), () => now),
+            listStations,
+            reservations: createReservationService(reservationRepository, () => now),
             getEnergyMix: createEnergyMixService(forecasts),
             findChargingWindows: createChargingWindowService(forecasts, () => now),
+            recommendDeparture: createDeparturePlanner(
+              {
+                listStations,
+                blockingPeriods: reservationRepository.blockingPeriods,
+                getCarbonForecast: carbon.getForecast,
+                getGenerationForecast: forecasts.getForecast,
+                efficiency: 0.9,
+              },
+              () => now,
+            ),
             logger: () => {},
           });
           site.use((req, res, next) => {

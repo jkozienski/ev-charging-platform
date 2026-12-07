@@ -19,6 +19,15 @@ test('the Vercel entrypoint exports a configured Express app with production rou
   assert.equal(response.headers.get('access-control-allow-credentials'), 'true');
   assert.match(response.headers.get('strict-transport-security') ?? '', /max-age=\d+/);
 
+  const departure = await request('/api/charging-plans/recommendations', {
+    method: 'POST',
+    headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  assert.equal(departure.status, 400);
+  assert.equal(departure.headers.get('access-control-allow-origin'), origin);
+  assert.equal((await departure.json()).code, 'INVALID_CHARGING_PLAN');
+
   const missing = await request('/api/unknown');
   assert.equal(missing.status, 404);
   assert.equal((await missing.json()).code, 'NOT_FOUND');

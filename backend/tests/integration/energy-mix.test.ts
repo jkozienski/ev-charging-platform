@@ -29,6 +29,7 @@ function makeApp(
   return createApp({
     getEnergyMix: createEnergyMixService(createForecastService(client, config, clock)),
     findChargingWindows: async () => assert.fail('Unexpected optimizer query'),
+    recommendDeparture: async () => assert.fail('Unexpected departure plan'),
     reservations: unusedReservations,
     checkDatabase: async () => assert.fail('Forecast must be independent of PostgreSQL'),
     listStations: async () => assert.fail('Forecast must be independent of PostgreSQL'),

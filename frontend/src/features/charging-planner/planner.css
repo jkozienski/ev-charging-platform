@@ -171,3 +171,66 @@
     padding-inline: var(--space-1);
   }
 }
+.planner-mode {
+  margin-bottom: var(--space-4);
+}
+
+.planner-mode .segments {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
+.planner-mode .segments button {
+  white-space: normal;
+}
+
+.departure-planner,
+.departure-results {
+  display: grid;
+  gap: 1rem;
+}
+
+.departure-form > button,
+.departure-card > button {
+  justify-self: start;
+  align-self: end;
+}
+
+.departure-form,
+.departure-estimate {
+  justify-items: stretch;
+}
+
+.departure-form input {
+  inline-size: 100%;
+}
+
+.departure-form__fields,
+.departure-cards {
+  display: grid;
+  gap: 1rem;
+}
+
+.departure-form__fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.departure-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+}
+
+.departure-estimate,
+.departure-card {
+  display: grid;
+  align-content: start;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.departure-card--lower {
+  border-color: var(--color-success);
+}
+
+.departure-card .summary-list dd {
+  text-align: end;
+}

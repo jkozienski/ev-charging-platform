@@ -16,12 +16,12 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function readInstant(value: unknown): number {
-  if (typeof value !== 'string' || !timestamp.test(value)) invalid();
+export function readInstant(value: unknown, onInvalid = invalid): number {
+  if (typeof value !== 'string' || !timestamp.test(value)) return onInvalid();
   try {
     return Temporal.Instant.from(value).epochMilliseconds;
   } catch {
-    return invalid();
+    return onInvalid();
   }
 }
 

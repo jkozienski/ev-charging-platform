@@ -29,6 +29,14 @@ export function errorMessage(error: unknown, fallback: Message, mutation = false
     return 'Could not connect to the service. Check your connection and try again.';
   if (error.kind === 'timeout') return 'The request timed out. Try again.';
   switch (error.code) {
+    case 'INVALID_CHARGING_PLAN':
+      return 'Check the battery values and choose a future departure.';
+    case 'CHARGING_PLAN_POWER_UNAVAILABLE':
+      return 'Charging power is unavailable for this station.';
+    case 'CHARGING_PLAN_DURATION_UNSUPPORTED':
+      return 'The estimated charging time exceeds the six-hour booking limit.';
+    case 'STATION_NOT_FOUND':
+      return 'The selected station or reservation was not found.';
     case 'FORECAST_UNAVAILABLE':
     case 'FORECAST_BAD_GATEWAY':
       return 'The energy forecast is temporarily unavailable.';

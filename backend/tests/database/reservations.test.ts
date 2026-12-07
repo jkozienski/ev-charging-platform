@@ -25,6 +25,7 @@ function makeRequest(context: TestContext, pool: Pool) {
       listStations: async () => assert.fail('Unexpected station list request'),
       getEnergyMix: async () => assert.fail('Reservations must be independent of forecasts'),
       findChargingWindows: async () => assert.fail('Reservations must be independent of forecasts'),
+      recommendDeparture: async () => assert.fail('Unexpected departure plan'),
       reservations: createReservationService(createReservationRepository(pool)),
       logger: () => {},
     }),
@@ -192,6 +193,19 @@ test(
               const owner = session(after);
               const other = await create(request, 'EV-003', start);
               assert.equal(other.status, 201);
+              const { blockingPeriods } = createReservationRepository(pool);
+              const range = { stationId: 'EV-002', start, end: start + 2 * hourMs };
+              assert.deepEqual(
+                (await blockingPeriods(range)).sort((a, b) => a.start - b.start),
+                [
+                  { start, end: start + hourMs },
+                  { start: start + hourMs, end: start + 2 * hourMs },
+                ],
+              );
+              assert.deepEqual(
+                await blockingPeriods({ ...range, start: range.end, end: range.end + hourMs }),
+                [],
+              );
               const otherOwner = session(other);
               const booking = await after.json();
               const forbidden = await cancel(request, booking.id, otherOwner);

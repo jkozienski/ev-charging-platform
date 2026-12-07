@@ -51,7 +51,7 @@ export function summarizeEnergyMix(
 
 export function createEnergyMixService({
   getForecast,
-}: Pick<ReturnType<typeof createForecastService>, 'getForecast'>) {
+}: Pick<ReturnType<typeof createForecastService<ForecastInterval>>, 'getForecast'>) {
   return async function getEnergyMix(startDate: string) {
     const { day, intervals, forecast } = await getForecast(startDate);
     return { ...summarizeEnergyMix(day, intervals), forecast };

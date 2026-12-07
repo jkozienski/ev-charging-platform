@@ -1,3 +1,8 @@
+import type {
+  DeparturePlan,
+  DepartureRequest,
+  DepartureWindow,
+} from '../../features/charging-planner/departure-model';
 import { sources } from '../../features/energy/models';
 import type {
   ChargingWindow,
@@ -7,7 +12,7 @@ import type {
   GenerationMix,
 } from '../../features/energy/models';
 import type { Period, Reservation, Station } from '../../features/reservations/models';
-import { dayStart, hourMs, instantMs, isDuration } from '../../lib/time';
+import { dayStart, halfHourMs, hourMs, instantMs, isDuration } from '../../lib/time';
 import type { BookingEstimate } from '../contracts';
 import { ApiError } from './client';
 
@@ -178,4 +183,119 @@ export function readAvailability(value: unknown): BookingEstimate {
     throw new ApiError('payload');
   }
   return { availability: value.availability, clean: value.clean };
+}
+function nonnegative(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function departureEstimate(value: unknown): value is DeparturePlan['estimate'] {
+  return (
+    record(value) &&
+    [
+      value.powerKW,
+      value.efficiency,
+      value.batteryEnergyKWh,
+      value.gridEnergyKWh,
+      value.chargingHours,
+    ].every((field) => nonnegative(field) && field > 0) &&
+    typeof value.efficiency === 'number' &&
+    value.efficiency <= 1 &&
+    typeof value.reservationHours === 'number' &&
+    isDuration(value.reservationHours) &&
+    value.reservationHours === Math.ceil(Number(value.chargingHours))
+  );
+}
+
+function departureWindow(
+  value: unknown,
+  reservationHours: number,
+  departure: number,
+  horizon: number,
+): value is DepartureWindow {
+  if (!record(value) || !period(value) || !timestamp(value.completeAt)) return false;
+  const start = instantMs(value.start);
+  const end = instantMs(value.end);
+  const completion = instantMs(value.completeAt);
+  return (
+    start % halfHourMs === 0 &&
+    end - start === reservationHours * hourMs &&
+    completion > start &&
+    completion <= end &&
+    end <= Math.min(departure, horizon) &&
+    nonnegative(value.emissionsKg) &&
+    nonnegative(value.averageCarbonIntensity) &&
+    nullable(percentage)(value.clean) &&
+    value.timeBeforeDepartureMs === departure - completion
+  );
+}
+
+function departureForecast(value: unknown): value is NonNullable<DeparturePlan['forecast']> {
+  return (
+    record(value) &&
+    forecast(value) &&
+    coverage(value.coverage) &&
+    count(value.reportedIntervals) &&
+    count(value.expectedIntervals) &&
+    value.reportedIntervals <= value.expectedIntervals
+  );
+}
+
+export function readDeparturePlan(value: unknown, input: DepartureRequest): DeparturePlan {
+  if (
+    !record(value) ||
+    value.stationId !== input.stationId ||
+    !timestamp(value.horizonEnd) ||
+    typeof value.beyondHorizon !== 'boolean' ||
+    !departureEstimate(value.estimate) ||
+    !nullable(departureForecast)(value.forecast)
+  )
+    throw new ApiError('payload');
+
+  const {
+    stationId,
+    estimate,
+    horizonEnd,
+    beyondHorizon,
+    forecast: freshness,
+    reason,
+    earliest,
+    lowestCarbon,
+    savings,
+  } = value;
+  const base = { stationId, estimate, horizonEnd, beyondHorizon, forecast: freshness };
+  if (
+    reason === 'insufficient-time' ||
+    reason === 'no-availability' ||
+    reason === 'forecast-coverage'
+  ) {
+    if (earliest !== null || lowestCarbon !== null || savings !== null)
+      throw new ApiError('payload');
+    return { ...base, reason, earliest, lowestCarbon, savings };
+  }
+  const departure = instantMs(input.departureTime);
+  const horizon = instantMs(horizonEnd);
+  if (
+    reason !== null ||
+    !freshness ||
+    !departureWindow(earliest, estimate.reservationHours, departure, horizon) ||
+    !departureWindow(lowestCarbon, estimate.reservationHours, departure, horizon) ||
+    instantMs(lowestCarbon.start) < instantMs(earliest.start) ||
+    lowestCarbon.emissionsKg > earliest.emissionsKg
+  )
+    throw new ApiError('payload');
+  if (savings === null) return { ...base, reason, earliest, lowestCarbon, savings };
+  if (
+    earliest.start === lowestCarbon.start ||
+    !record(savings) ||
+    !nonnegative(savings.kg) ||
+    !percentage(savings.percent)
+  )
+    throw new ApiError('payload');
+  return {
+    ...base,
+    reason,
+    earliest,
+    lowestCarbon,
+    savings: { kg: savings.kg, percent: savings.percent },
+  };
 }

@@ -31,6 +31,7 @@ function makeApp(fetcher: typeof fetch) {
   );
   return createApp({
     findChargingWindows: createChargingWindowService(forecasts, clock),
+    recommendDeparture: async () => assert.fail('Unexpected departure plan'),
     getEnergyMix: createEnergyMixService(forecasts),
     reservations: unusedReservations,
     checkDatabase: async () => assert.fail('Forecast must be independent of PostgreSQL'),

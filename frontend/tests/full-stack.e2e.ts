@@ -63,3 +63,62 @@ test('production workspace books the recommended window, keeps it after reload, 
   );
   expect(await availability.json()).toMatchObject({ availability: 'available' });
 });
+
+test('departure plan compares carbon, persists the confirmed booking, and excludes it from later plans', async ({
+  page,
+}) => {
+  const now = Number(process.env.EV_E2E_NOW);
+  const expectedStart = new Date(now + 2 * 60 * 60_000).toISOString();
+  const expectedNextStart = new Date(now + 3 * 60 * 60_000).toISOString();
+  const plannerUrl = `${process.env.EV_E2E_URL}/charging-planner`;
+  await page.clock.setFixedTime(now);
+
+  async function compare() {
+    await page.getByRole('button', { name: 'Charge by Departure' }).click();
+    await page.getByLabel('Charging station').selectOption('EV-003');
+    await page.getByLabel('Battery capacity (kWh)').fill('60');
+    await page.getByLabel('Current battery charge (%)').fill('20');
+    await page.getByLabel('Target battery charge (%)').fill('80');
+    await page.getByLabel('Departure date').fill(localFields(now).date);
+    await page.getByLabel('Departure time').fill('12:00');
+    const [response] = await Promise.all([
+      page.waitForResponse((response) =>
+        response.url().endsWith('/charging-plans/recommendations'),
+      ),
+      page.getByRole('button', { name: 'Compare charging windows' }).click(),
+    ]);
+    expect(response.status()).toBe(200);
+    return response.json();
+  }
+
+  await page.goto(plannerUrl);
+  const before = await compare();
+  expect(before.earliest.emissionsKg).toBeGreaterThan(before.lowestCarbon.emissionsKg);
+  expect(before.lowestCarbon.start).toBe(expectedStart);
+  expect(
+    await (await page.request.get(`${process.env.EV_E2E_URL}/api/reservations`)).json(),
+  ).toEqual([]);
+  await page
+    .getByRole('article', { name: 'Lower Carbon Emissions' })
+    .getByRole('button', { name: 'Reserve charging' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Create reservation' });
+  await expect(dialog.getByLabel('Charging station')).toHaveValue('EV-003');
+  await expect(dialog.getByLabel('Start time', { exact: true })).toHaveValue('10:00');
+  const [created] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/reservations') && response.request().method() === 'POST',
+    ),
+    dialog.getByRole('button', { name: 'Create reservation' }).click(),
+  ]);
+  expect(created.status()).toBe(201);
+  const { id, start } = await created.json();
+  expect(Date.parse(start)).toBe(Date.parse(expectedStart));
+  await page.getByRole('link', { name: 'My Reservations', exact: true }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: new RegExp(`^View ${id},`) })).toBeVisible();
+  await page.goto(plannerUrl);
+  const after = await compare();
+  expect(after.lowestCarbon.start).toBe(expectedNextStart);
+});

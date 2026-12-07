@@ -35,6 +35,8 @@ Forecast periods and reservations use UK time (`Europe/London`). The header disp
 
 The development server starts in **Demo data** mode without an environment file or a backend. The forecast is synthetic and today deliberately has one missing half-hour interval. Demo bookings use an in-memory schedule that resets on a full reload.
 
+On the Charging Planner page, **Charge by Departure** uses REST mode and the live carbon intensity forecast. Select one station, enter battery capacity and current and target charge, then choose a departure date and time in Europe/London. Compare estimated completion times and emissions, and open a recommendation in the existing reservation dialog to confirm the booking. The duration-based planner remains available in both data modes.
+
 The backend serves the energy mix, charging recommendations, charging stations, and persistent reservations. Follow the [backend setup](../backend/README.md) to start it with PostgreSQL. Copy `.env.example` to `.env.local`, set `VITE_DATA_MODE=rest`, configure `VITE_API_BASE_URL`, and restart Vite. Use an HTTP(S) URL or a path served by a same-origin proxy. For local REST reservations, use the same hostname for both apps, such as frontend `http://localhost:5173` and backend `http://localhost:3000`. Add the frontend origin to `CORS_ORIGINS` for the backend. All Vite environment variables are public browser configuration.
 
 Production builds always use REST. Set `VITE_API_BASE_URL` when running `npm run build` if the deployed API uses a different origin or prefix. The default is `/api` on the frontend origin. With separate origins, serve both apps on the same site so the anonymous reservation cookie can be sent.

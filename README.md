@@ -4,6 +4,23 @@ The planner shows the UK electricity generation forecast, finds the cleanest cha
 
 See the [backend setup](backend/README.md) for Neon, migrations, and seed data, and the [frontend setup](frontend/README.md) for local demo and REST modes.
 
+## Additional Features Beyond the Recruitment Requirements
+
+The recruitment brief requires a three-day UK energy mix view, a duration-based recommendation for the cleanest charging window, and reservation management with a calendar. The features below extend those workflows. [Original recruitment brief](zadanie-rekrutacyjne-codibly-academy-26-27.pdf)
+
+- **Energy Overview dashboard.** Brings the cleanest forecast day, the recommended three-hour window, and upcoming reservations together so drivers can plan from one screen.
+- **Forecast analysis and coverage.** A half-hourly chart shows when the clean-energy share rises or falls. Day and source filters, three-day source averages, and coverage indicators help users compare forecasts and interpret incomplete data. The header flags stale forecasts and shows the last successful update time.
+- **Availability-aware charging alternatives.** The planner shows ranked windows on a timeline with available charger counts. If the cleanest window has no available chargers, users can see an available alternative or search the forecast for another opening. Selecting an available window pre-fills the reservation time and duration.
+- **Charge by Departure.** Select a station, enter battery capacity and current and target charge, and set a departure deadline. The planner estimates charging and booking time, then compares the earliest available window with the lowest-emission window, including potential CO₂ savings. Open either option in the booking form to confirm it. [Charging model and API](backend/README.md#charge-by-departure)
+- **Interactive calendar controls.** Day, week, and month views, station filters, and overlays for maintenance and recommended charging periods help users spot conflicts and openings. The day view can open a pre-filled booking for a recommended window when a station is available.
+- **Station comparison and booking preview.** Search stations or filter by location, then compare power, connectors, and current availability. The booking form checks the selected period for reservations and maintenance before confirmation.
+- **Reservation board and search.** Group bookings by status or station, or search and filter the list to find a specific reservation quickly.
+- **Reservation exports.** Download a booking as an iCalendar event (`.ics`) for a personal calendar or as a CSV record for a spreadsheet.
+- **Polish and English interface.** Switch the interface language, including date and number formats. The browser remembers the choice between visits.
+- **Light and dark themes.** Choose the appearance that is easier to read in your surroundings. The browser remembers the selected theme.
+- **Responsive and keyboard-friendly workspace.** Navigation and booking controls adapt to narrow screens. A skip link and keyboard focus management in dialogs help users move through the workspace without a mouse.
+- **Local demo mode.** Try the forecast, planning, and reservation workflows with sample data without setting up a backend. Demo bookings reset on reload.
+
 ## Vercel deployment
 
 Use two Vercel projects connected to this repository. For local verification, use Node.js 24.
@@ -29,7 +46,7 @@ After redeploying both projects, check that the [direct API health endpoint](htt
 | Backend PostgreSQL tests                  | Exercise migrations, idempotent seeding, reservation ownership, and competing writes against database constraints.                                                                                                  |
 | Frontend Vitest and React Testing Library | Check forecast rendering and recovery, request deadlines, and error mapping using injected HTTP fixtures and controlled time.                                                                                       |
 | Playwright workspace tests                | Cover navigation, accessibility, localization, and booking workflows with predictable REST and demo fixtures.                                                                                                       |
-| Playwright full-stack test                | Serve the production frontend and the real REST API with PostgreSQL and a fixed Carbon Intensity fixture. Book the recommended window across midnight, verify it survives reload, reject a conflict, and cancel it. |
+| Playwright full-stack tests               | Serve the production frontend and REST API with PostgreSQL and fixed forecasts. Verify overnight booking and cancellation, and confirm that a saved booking changes subsequent departure recommendations.             |
 
 Use Node.js 24 LTS for the full suite. Install dependencies and the browser from the repository root.
 

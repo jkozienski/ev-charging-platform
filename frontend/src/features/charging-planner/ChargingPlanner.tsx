@@ -20,9 +20,35 @@ import type { ChargingWindow } from '../energy/models';
 import { useChargingWindows } from '../energy/useChargingWindows';
 import { availabilityForPeriod } from '../reservations/models';
 import { useReservations } from '../reservations/useReservations';
+import { DeparturePlanner } from './DeparturePlanner';
 import './planner.css';
 
 export function ChargingPlanner() {
+  const { t } = usePreferences();
+  const [mode, setMode] = useState<'duration' | 'departure'>('duration');
+  return (
+    <>
+      <PageHeader title={t('Charging Planner')} />
+      <div className="workspace-toolbar planner-mode">
+        <SegmentedControl
+          label={t('Planning mode')}
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: 'duration', label: t('Charge by Duration') },
+            { value: 'departure', label: t('Charge by Departure') },
+          ]}
+        />
+      </div>
+      <div hidden={mode !== 'duration'}>
+        <DurationPlanner />
+      </div>
+      {mode === 'departure' && <DeparturePlanner />}
+    </>
+  );
+}
+
+function DurationPlanner() {
   const { t, format } = usePreferences();
   const { formatDuration, formatPercent, formatPeriod, formatTimestamp, formatTime } = format;
   const durationOptions = durations.map((value) => ({
@@ -107,7 +133,6 @@ export function ChargingPlanner() {
 
   return (
     <>
-      <PageHeader title={t('Charging Planner')} />
       <div className="workspace-toolbar">
         <div className="planner-duration">
           <span>{t('Duration')}</span>

@@ -56,6 +56,15 @@ export function readForecastConfig(env: NodeJS.ProcessEnv) {
   return { timeoutMs, ttlMs: ttl * 1000, maxStaleAgeMs: maxAge * 1000 };
 }
 
+export function readChargingEfficiency(env: NodeJS.ProcessEnv): number {
+  const configured = env.CHARGING_EFFICIENCY;
+  if (configured === undefined) return 0.9;
+  const efficiency = Number(configured);
+  if (!Number.isFinite(efficiency) || efficiency <= 0 || efficiency > 1)
+    throw new ConfigurationError('CHARGING_EFFICIENCY must be a number above 0 and at most 1.');
+  return efficiency;
+}
+
 type DatabaseVariable = 'DATABASE_URL' | 'DATABASE_URL_DIRECT' | 'TEST_DATABASE_URL';
 
 export function readDatabaseUrl(env: NodeJS.ProcessEnv, variable: DatabaseVariable): string {

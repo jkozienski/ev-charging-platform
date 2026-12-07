@@ -2,9 +2,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { ForecastSourceError } from '../errors/forecast-error.ts';
 import type { ForecastRange } from '../types/forecast.ts';
 import { isoInstant } from '../utils/london-time.ts';
-import { normalizeGeneration } from '../validators/generation-response.ts';
+import { normalizeCarbonForecast, normalizeGeneration } from '../validators/generation-response.ts';
 
-const baseUrl = 'https://api.carbonintensity.org.uk/generation';
+const baseUrl = 'https://api.carbonintensity.org.uk';
 const retries = 2;
 const maxRetryDelayMs = 2_000;
 const transientCodes = new Set([
@@ -48,15 +48,19 @@ interface ClientOptions {
   timeoutSignal?: (ms: number) => AbortSignal;
 }
 
-export function createCarbonIntensityClient({
-  timeoutMs,
-  fetcher = fetch,
-  sleep = delay,
-  clock = Date.now,
-  timeoutSignal = AbortSignal.timeout,
-}: ClientOptions) {
-  return async function fetchGeneration(range: ForecastRange) {
-    const url = `${baseUrl}/${upstreamTimestamp(range.start)}/${upstreamTimestamp(range.end)}`;
+function createForecastClient<Slot>(
+  endpoint: 'generation' | 'intensity',
+  normalize: (value: unknown, range: ForecastRange) => Slot[],
+  {
+    timeoutMs,
+    fetcher = fetch,
+    sleep = delay,
+    clock = Date.now,
+    timeoutSignal = AbortSignal.timeout,
+  }: ClientOptions,
+) {
+  return async function fetchForecast(range: ForecastRange) {
+    const url = `${baseUrl}/${endpoint}/${upstreamTimestamp(range.start)}/${upstreamTimestamp(range.end)}`;
 
     for (let attempt = 0; ; attempt++) {
       const signal = timeoutSignal(timeoutMs);
@@ -75,7 +79,7 @@ export function createCarbonIntensityClient({
             if (signal.aborted || isTransient(error)) throw error;
             throw new ForecastSourceError('bad-gateway', { cause: error });
           }
-          const intervals = normalizeGeneration(data, range);
+          const intervals = normalize(data, range);
           if (!intervals.length) throw new ForecastSourceError('unavailable');
           return intervals;
         }
@@ -96,4 +100,12 @@ export function createCarbonIntensityClient({
       await sleep(nextDelay);
     }
   };
+}
+
+export function createCarbonIntensityClient(options: ClientOptions) {
+  return createForecastClient('generation', normalizeGeneration, options);
+}
+
+export function createCarbonForecastClient(options: ClientOptions) {
+  return createForecastClient('intensity', normalizeCarbonForecast, options);
 }
