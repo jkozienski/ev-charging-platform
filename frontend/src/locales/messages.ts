@@ -122,7 +122,6 @@ export const polish = {
   'Forecast period': 'Okres prognozy',
   'Tomorrow – Day after ({hours}h)': 'Jutro i pojutrze ({hours} godz.)',
   'Show alternatives': 'Pokaż alternatywy',
-  'Find optimal window': 'Znajdź najlepsze okno',
   'Recommended charging window': 'Zalecane okno ładowania',
   'Optimal window': 'Najlepsze okno',
   Start: 'Początek',

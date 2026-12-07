@@ -36,7 +36,6 @@ test('planner pre-fills the recommended date, start time, and requested duration
       .getByText('86.2%', { exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: '6h', exact: true }).click();
-  await page.getByRole('button', { name: 'Find optimal window' }).click();
   await expect(recommendation.getByText('6 hours')).toBeVisible();
   await recommendation.getByRole('button', { name: 'Reserve charger' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create reservation' });

@@ -11,7 +11,6 @@ test('production workspace books the recommended window, keeps it after reload, 
   await expect(page.getByRole('banner').locator('.energy-api')).toContainText('Online');
   await page.getByRole('link', { name: 'Charging Planner', exact: true }).click();
   await page.getByRole('button', { name: '2h', exact: true }).click();
-  await page.getByRole('button', { name: 'Find optimal window' }).click();
   const recommended = page.getByRole('region', { name: 'Recommended charging window' });
   await expect(recommended).toContainText('2 hours');
   await expect(recommended).toContainText('90.0%');

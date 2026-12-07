@@ -42,16 +42,11 @@ export function ChargingPlanner() {
   const [duration, setDuration] = useState<Duration>(3);
   const [scope, setScope] = useState('both');
   const [alternatives, setAlternatives] = useState(true);
-  const [request, setRequest] = useState({ duration: 3 as Duration, scope: 'both', revision: 0 });
+  const [revision, setRevision] = useState(0);
   const [searchedRange, setSearchedRange] = useState<string>();
-  const startDay = shiftDay(today, request.scope === 'day-after' ? 2 : 1);
-  const endDay = shiftDay(today, request.scope === 'tomorrow' ? 2 : 3);
-  const { data: windows, error } = useChargingWindows(
-    startDay,
-    endDay,
-    request.duration,
-    request.revision,
-  );
+  const startDay = shiftDay(today, scope === 'day-after' ? 2 : 1);
+  const endDay = shiftDay(today, scope === 'tomorrow' ? 2 : 3);
+  const { data: windows, error } = useChargingWindows(startDay, endDay, duration, revision);
   const availableSchedule = refreshing || scheduleError ? undefined : schedule;
   const countAvailable = (window: ChargingWindow) => {
     if (!availableSchedule) return;
@@ -67,11 +62,11 @@ export function ChargingPlanner() {
     ({ available }) => available !== undefined && available > 0,
   );
   const allListedOccupied = cleanest?.available === 0 && !listedAlternative;
-  const rangeKey = `${startDay}/${endDay}/${request.duration}/${request.revision}`;
+  const rangeKey = `${startDay}/${endDay}/${duration}/${revision}`;
   const searched = allListedOccupied && searchedRange === rangeKey;
   const extraWindow =
     searched && availableSchedule && report
-      ? rankChargingWindows(report.intervals, { startDay, endDay }, request.duration).find(
+      ? rankChargingWindows(report.intervals, { startDay, endDay }, duration).find(
           (window) => (countAvailable(window) ?? 0) > 0,
         )
       : undefined;
@@ -87,8 +82,13 @@ export function ChargingPlanner() {
   const scale = makeTimeline(startDay, endDay, 6, format);
   const forecastHours = (dayStart(shiftDay(today, 3)) - dayStart(shiftDay(today, 1))) / hourMs;
 
+  function refreshResults() {
+    refreshSchedule();
+    setRevision((value) => value + 1);
+  }
+
   function reserve(window: ChargingWindow) {
-    openBooking({ start: window.start, duration: window.duration ?? request.duration });
+    openBooking({ start: window.start, duration: window.duration ?? duration });
   }
 
   function availabilityBadge(available: number | undefined, summary = false) {
@@ -108,26 +108,29 @@ export function ChargingPlanner() {
   return (
     <>
       <PageHeader title={t('Charging Planner')} />
-      <form
-        className="workspace-toolbar"
-        onSubmit={(event) => {
-          event.preventDefault();
-          refreshSchedule();
-          setRequest((previous) => ({ duration, scope, revision: previous.revision + 1 }));
-        }}
-      >
+      <div className="workspace-toolbar">
         <div className="planner-duration">
           <span>{t('Duration')}</span>
           <SegmentedControl
             options={durationOptions}
             label={t('Charging duration')}
             value={duration}
-            onChange={setDuration}
+            onChange={(value) => {
+              setDuration(value);
+              refreshResults();
+            }}
           />
         </div>
         <div className="toolbar-icon">
           <CalendarDays size={16} aria-hidden="true" />
-          <Select label={t('Forecast period')} value={scope} onChange={setScope}>
+          <Select
+            label={t('Forecast period')}
+            value={scope}
+            onChange={(value) => {
+              setScope(value);
+              refreshResults();
+            }}
+          >
             <option value="both">
               {t('Tomorrow – Day after ({hours}h)', { hours: forecastHours })}
             </option>
@@ -145,10 +148,7 @@ export function ChargingPlanner() {
             {t('Show alternatives')}
           </label>
         </ViewSettings>
-        <Button type="submit" variant="primary">
-          {t('Find optimal window')}
-        </Button>
-      </form>
+      </div>
 
       {recommended ? (
         <section className="panel planner-result" aria-label={t('Recommended charging window')}>
@@ -172,7 +172,7 @@ export function ChargingPlanner() {
               </div>
               <div>
                 <dt>{t('Duration')}</dt>
-                <dd>{formatDuration(recommended.duration ?? request.duration)}</dd>
+                <dd>{formatDuration(recommended.duration ?? duration)}</dd>
               </div>
               <div>
                 <dt>{t('Average clean energy')}</dt>
@@ -236,7 +236,7 @@ export function ChargingPlanner() {
         <DataError
           error={error}
           fallback="Could not load charging windows."
-          retry={() => setRequest((previous) => ({ ...previous, revision: previous.revision + 1 }))}
+          retry={refreshResults}
         />
       ) : windows ? (
         <p className="panel data-state">

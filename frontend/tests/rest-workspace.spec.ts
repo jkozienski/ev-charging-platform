@@ -268,7 +268,7 @@ test('REST aborts a pending forecast at its deadline, then refreshes on retry an
   await expect(page.getByRole('banner').locator('.energy-api')).toContainText('Online');
 });
 
-test('REST planner reloads a shorter duration and opens the selected timeline window for booking', async ({
+test('REST planner refreshes results on filter changes and opens the selected window for booking', async ({
   page,
 }) => {
   await page.clock.setFixedTime(now);
@@ -280,7 +280,8 @@ test('REST planner reloads a shorter duration and opens the selected timeline wi
     duration: 2,
     clean: 60,
   };
-  const requests: string[] = [];
+  const requests: { duration: string | null; startDate: string | null; endDate: string | null }[] =
+    [];
 
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
@@ -288,11 +289,12 @@ test('REST planner reloads a shorter duration and opens the selected timeline wi
       const url = new URL(route.request().url());
       if (url.pathname !== '/api/charging-windows/optimal') return commonResponse(route);
       const duration = url.searchParams.get('duration');
-      requests.push(duration ?? '');
-      expect(url.searchParams.get('startDate')).toBe('2026-12-05');
-      expect(url.searchParams.get('endDate')).toBe('2026-12-07');
+      const startDate = url.searchParams.get('startDate');
+      const endDate = url.searchParams.get('endDate');
+      requests.push({ duration, startDate, endDate });
       if (duration !== '2')
         return route.fulfill({ status: 422, json: { code: 'NO_CHARGING_WINDOW' } });
+      if (startDate === '2026-12-06') return route.fulfill({ json: [alternative] });
       return route.fulfill({
         json: [
           {
@@ -322,16 +324,24 @@ test('REST planner reloads a shorter duration and opens the selected timeline wi
   await expect(
     page.getByText('No complete forecast is available for this duration.'),
   ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Find optimal window' })).toHaveCount(0);
   await page.getByRole('button', { name: '2h', exact: true }).click();
-  await page.getByRole('button', { name: 'Find optimal window' }).click();
   const recommendation = page.getByRole('region', { name: 'Recommended charging window' });
   await expect(recommendation).toContainText('05 Dec 2026, 23:30');
   await expect(recommendation).toContainText('06 Dec 2026, 01:30');
   await expect(recommendation).toContainText('72.5%');
   await expect(recommendation).toContainText('Stale forecast');
   await expect(page.getByText('Selected period has 8 of 96 forecast intervals.')).toBeVisible();
-  expect(requests).toContain('3');
-  expect(requests).toContain('2');
+  expect(requests).toContainEqual({
+    duration: '3',
+    startDate: '2026-12-05',
+    endDate: '2026-12-07',
+  });
+  expect(requests).toContainEqual({
+    duration: '2',
+    startDate: '2026-12-05',
+    endDate: '2026-12-07',
+  });
 
   const timeline = page.getByRole('region', { name: 'Charging window timeline' });
   const dialog = page.getByRole('dialog', { name: 'Create reservation' });
@@ -344,7 +354,6 @@ test('REST planner reloads a shorter duration and opens the selected timeline wi
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(dialog).toBeHidden();
 
-  await page.getByRole('button', { name: '4h', exact: true }).click();
   await timeline
     .getByRole('button', { name: 'Reserve window: 06 Dec, 09:00 – 11:00' })
     .press('Enter');
@@ -355,6 +364,17 @@ test('REST planner reloads a shorter duration and opens the selected timeline wi
     'true',
   );
   await expect(dialog.getByText('06 Dec 2026, 11:00', { exact: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole('combobox', { name: 'Forecast period' }).selectOption('day-after');
+  await expect(recommendation).toContainText('06 Dec 2026, 09:00');
+  await expect(timeline.getByRole('button')).toHaveCount(1);
+  expect(requests).toContainEqual({
+    duration: '2',
+    startDate: '2026-12-06',
+    endDate: '2026-12-07',
+  });
 });
 
 test('REST planner recommends available alternatives and keeps one-hour bars proportional', async ({
@@ -427,9 +447,8 @@ test('REST planner recommends available alternatives and keeps one-hour bars pro
     },
   );
   await page.goto(restUrl('/charging-planner'));
-  await page.getByRole('button', { name: '1h', exact: true }).click();
-  const findOptimal = page.getByRole('button', { name: 'Find optimal window' });
-  await findOptimal.click();
+  const oneHour = page.getByRole('button', { name: '1h', exact: true });
+  await oneHour.click();
   const result = page.getByRole('region', { name: 'Recommended charging window' });
   await expect(result.getByText('No free chargers')).toBeVisible();
   await expect(result.getByText('2/2 free')).toBeVisible();
@@ -452,7 +471,7 @@ test('REST planner recommends available alternatives and keeps one-hour bars pro
   await expect(dialog).toBeHidden();
 
   alsoBlockAlternate = true;
-  await findOptimal.click();
+  await oneHour.click();
   await expect(result.getByText('No free chargers in the listed windows.')).toBeVisible();
   await result.getByRole('button', { name: 'Find another available window' }).click();
   await expect(result.getByText(/17:00 – 18:00 · 71.0%/)).toBeVisible();
