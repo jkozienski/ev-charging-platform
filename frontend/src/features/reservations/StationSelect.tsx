@@ -32,9 +32,9 @@ export function StationSelect({
         const label = `${station.id} — ${station.location}`;
         const note =
           status === 'occupied'
-            ? t('Occupied')
+            ? `🔴 ${t('Occupied')}`
             : status === 'unavailable'
-              ? t('Scheduled maintenance')
+              ? `🟡 ${t('Scheduled maintenance')}`
               : undefined;
         return (
           <option key={station.id} value={station.id}>

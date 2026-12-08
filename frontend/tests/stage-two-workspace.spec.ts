@@ -147,12 +147,12 @@ test('rejects a conflicting period, then creates and cancels an overnight demo r
   await expect(stations.locator('option[value="EV-001"]')).toHaveText('EV-001 — London Central');
   await expect(stations.locator('option[value="EV-004"]')).toContainText('Scheduled maintenance');
   await dialog.getByRole('button', { name: '2h', exact: true }).click();
-  await expect(stations.locator('option[value="EV-001"]')).toContainText('Occupied');
+  await expect(stations.locator('option[value="EV-001"]')).toContainText('🔴 Occupied');
 
   await dialog.getByLabel('Start time', { exact: true }).fill('23:30');
   await expect(stations.locator('option[value="EV-002"]')).toContainText('Occupied');
   await expect(stations.locator('option[value="EV-004"]')).not.toContainText(
-    'Scheduled maintenance',
+    '🟡 Scheduled maintenance',
   );
   await expect(dialog.getByText('06 Dec 2026, 01:30')).toBeVisible();
   await expect(dialog.getByText(/already reserved during part/)).toBeVisible();

@@ -42,6 +42,7 @@
 
 .planner-result {
   justify-content: space-between;
+  margin-block: var(--space-3);
   padding: var(--space-3) var(--space-4);
   background: var(--color-surface-subtle);
 }
