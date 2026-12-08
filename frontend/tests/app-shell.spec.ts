@@ -64,8 +64,9 @@ test('supports the skip link and keeping the sidebar collapsed across navigation
   page,
 }) => {
   await page.goto('/overview');
-  await page.keyboard.press('Tab');
   const skipLink = page.getByRole('link', { name: 'Skip to main content' });
+  await expect(skipLink).toBeVisible();
+  await page.keyboard.press('Tab');
   await expect(skipLink).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toBeFocused();
