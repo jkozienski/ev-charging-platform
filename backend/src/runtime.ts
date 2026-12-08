@@ -47,7 +47,7 @@ export function createRuntime(env: NodeJS.ProcessEnv, expressApp?: Express) {
       listStations,
       getEnergyMix: createEnergyMixService(forecasts),
       findChargingWindows: createChargingWindowService(forecasts),
-      reservations: createReservationService(reservationRepository),
+      reservations: createReservationService(reservationRepository, Date.now, forecasts),
       recommendDeparture: createDeparturePlanner({
         listStations,
         blockingPeriods: reservationRepository.blockingPeriods,

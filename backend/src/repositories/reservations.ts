@@ -139,6 +139,7 @@ export function createReservationRepository(database: Pick<Pool, 'query'>) {
       { stationId, start, end, duration }: Booking,
       ownerHash: Buffer,
       newSession: boolean,
+      clean: number | null,
     ) {
       type Failure = 'station-not-found' | 'unavailable' | 'invalid';
       type Entry = ReservationRow & { failure: null };
@@ -158,8 +159,9 @@ export function createReservationRepository(database: Pick<Pool, 'query'>) {
           SELECT $5 FROM request WHERE failure IS NULL AND $6::boolean
           RETURNING token_hash
         ), booking AS (
-          INSERT INTO reservations (station_id, starts_at, ends_at, duration_hours, owner_token_hash)
-          SELECT $1, $2, $3, $4, $5 FROM request
+          INSERT INTO reservations (station_id, starts_at, ends_at, duration_hours, owner_token_hash,
+            clean_percentage)
+          SELECT $1, $2, $3, $4, $5, $7 FROM request
           WHERE failure IS NULL AND (
             EXISTS (SELECT 1 FROM new_session) OR EXISTS (
               SELECT 1 FROM reservation_sessions WHERE token_hash = $5 AND expires_at > statement_timestamp()
@@ -169,7 +171,7 @@ export function createReservationRepository(database: Pick<Pool, 'query'>) {
         )
         SELECT request.failure, booking.*, true AS owned FROM request LEFT JOIN booking ON true
       `,
-        [stationId, new Date(start), new Date(end), duration, ownerHash, newSession],
+        [stationId, new Date(start), new Date(end), duration, ownerHash, newSession, clean],
         true,
       );
       const row = rows[0];

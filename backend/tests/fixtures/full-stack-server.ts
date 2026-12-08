@@ -88,7 +88,7 @@ async function serveFixture(dir: string, connectionString: string) {
             corsOrigins: [url],
             checkDatabase: () => checkDatabase(pool),
             listStations,
-            reservations: createReservationService(reservationRepository, () => now),
+            reservations: createReservationService(reservationRepository, () => now, forecasts),
             getEnergyMix: createEnergyMixService(forecasts),
             findChargingWindows: createChargingWindowService(forecasts, () => now),
             recommendDeparture: createDeparturePlanner(

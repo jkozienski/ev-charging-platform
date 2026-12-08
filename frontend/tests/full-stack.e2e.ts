@@ -17,6 +17,7 @@ test('production workspace books the recommended window, keeps it after reload, 
   await recommended.getByRole('button', { name: 'Reserve charger' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create reservation' });
   await dialog.getByLabel('Charging station').selectOption('EV-001');
+  await expect(dialog.getByText('90.0%', { exact: true })).toBeVisible();
   const [created] = await Promise.all([
     page.waitForResponse(
       (response) =>
@@ -25,7 +26,8 @@ test('production workspace books the recommended window, keeps it after reload, 
     dialog.getByRole('button', { name: 'Create reservation' }).click(),
   ]);
   expect(created.status()).toBe(201);
-  const { id, start, end } = await created.json();
+  const { id, start, end, clean } = await created.json();
+  expect(clean).toBe(90);
   expect(Date.parse(end) - Date.parse(start)).toBe(2 * 60 * 60_000);
   expect(localFields(Date.parse(start)).date).not.toBe(localFields(Date.parse(end)).date);
 
@@ -51,6 +53,7 @@ test('production workspace books the recommended window, keeps it after reload, 
   const event = page.getByRole('link', { name: new RegExp(`Open ${id}`) });
   await event.click();
   const details = page.getByRole('complementary', { name: 'Reservation details' });
+  await expect(details.getByText('90.0% clean', { exact: true })).toBeVisible();
   await details.getByRole('button', { name: 'Cancel reservation' }).click();
   await page.getByRole('button', { name: 'Confirm cancellation' }).click();
   await expect(details.getByText('Cancelled', { exact: true })).toBeVisible();
