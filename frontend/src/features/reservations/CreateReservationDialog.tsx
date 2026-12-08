@@ -21,6 +21,7 @@ import type { Duration } from '../../lib/time';
 import type { Message } from '../../locales/messages';
 import { errorMessage, reservationOutcomeUnknown } from '../../services/errorMessage';
 import { demoMode, workspaceServices } from '../../services/workspace';
+import { availabilityForPeriod } from './models';
 import type { BookingDefaults, BookingRequest, Schedule } from './models';
 import './booking.css';
 
@@ -198,6 +199,11 @@ export function CreateReservationDialog({
             value={stationId}
             includeAll={false}
             placeholder={t('Select a charging station')}
+            getAvailability={(station) => {
+              if (!scheduleReady || !schedule || !start || !end || timingError) return;
+              if (station.id === stationId && availability) return availability;
+              return availabilityForPeriod(station, schedule.reservations, { start, end });
+            }}
             onChange={(station) => {
               setStationId(station);
               clearValidationError();

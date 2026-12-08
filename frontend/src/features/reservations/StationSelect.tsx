@@ -1,6 +1,6 @@
 import { Select } from '../../components/ui/Controls';
 import { usePreferences } from '../../app/Preferences';
-import type { Station } from './models';
+import type { Availability, Station } from './models';
 
 export function StationSelect({
   stations,
@@ -10,6 +10,7 @@ export function StationSelect({
   placeholder,
   includeAll = true,
   id,
+  getAvailability,
 }: {
   stations: readonly Station[];
   value: string;
@@ -18,6 +19,7 @@ export function StationSelect({
   placeholder?: string;
   includeAll?: boolean;
   id?: string;
+  getAvailability?: (station: Station) => Availability | undefined;
 }) {
   const { t } = usePreferences();
   return (
@@ -25,11 +27,21 @@ export function StationSelect({
       <option value="" disabled={!includeAll}>
         {placeholder ?? t('Charging station')}
       </option>
-      {stations.map((station) => (
-        <option key={station.id} value={station.id}>
-          {station.id} — {station.location}
-        </option>
-      ))}
+      {stations.map((station) => {
+        const status = getAvailability?.(station);
+        const label = `${station.id} — ${station.location}`;
+        const note =
+          status === 'occupied'
+            ? t('Occupied')
+            : status === 'unavailable'
+              ? t('Scheduled maintenance')
+              : undefined;
+        return (
+          <option key={station.id} value={station.id}>
+            {note ? `${label} (${note})` : label}
+          </option>
+        );
+      })}
     </Select>
   );
 }

@@ -43,7 +43,7 @@ Production builds always use REST. Set `VITE_API_BASE_URL` when running `npm run
 
 The Charging Stations page can show the live station list while the reservation schedule is unavailable. Availability is marked **Not verified** and the reserve action is disabled until a schedule loads. The first successful booking sets an anonymous owner cookie, which allows the same browser to see and cancel its bookings after a reload.
 
-Forecast reads refresh every half hour in REST mode. The Energy API indicator marks stale data and shows the server's last successful retrieval time, including after a later request fails. Partial days show available and expected interval counts, coverage percentage, and the range of available data. The overview chart leaves gaps for missing intervals and plots reported zeros.
+Forecast reads refresh every half hour in REST mode. The Energy API indicator marks stale data and shows the server's last successful retrieval time, including after a later request fails. The third London date usually has partial coverage because the backend forecast horizon is 48 hours. Partial days show available and expected interval counts, coverage percentage, and the range of available data. The overview chart leaves gaps for missing intervals and plots reported zeros. [Backend forecast and cache behavior](../backend/README.md#carbon-intensity-forecast)
 
 REST requests have a 25-second deadline. If a write cannot be confirmed, refresh the schedule before trying again. The app preserves confirmed changes while the schedule reloads and shows an error if that refresh fails. Ownership depends on the browser receiving and retaining its session cookie after the first booking.
 

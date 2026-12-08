@@ -41,13 +41,15 @@ After redeploying both projects, check that the [direct API health endpoint](htt
 
 ## Testing
 
-| Suite                                     | Why it runs                                                                                                                                                                                                         |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Backend Node tests                        | Check forecast normalization, cache coalescing, timeouts, DST, optimizer scoring, reservation validation, and Express response contracts with controlled time and HTTP fixtures.                                    |
-| Backend PostgreSQL tests                  | Exercise migrations, idempotent seeding, reservation ownership, and competing writes against database constraints.                                                                                                  |
-| Frontend Vitest and React Testing Library | Check forecast rendering and recovery, request deadlines, and error mapping using injected HTTP fixtures and controlled time.                                                                                       |
-| Playwright workspace tests                | Cover navigation, accessibility, localization, and booking workflows with predictable REST and demo fixtures.                                                                                                       |
-| Playwright full-stack tests               | Serve the production frontend and REST API with PostgreSQL and fixed forecasts. Verify overnight booking and cancellation, and confirm that a saved booking changes subsequent departure recommendations.             |
+See [frontend verification](frontend/README.md#verification) and [backend architecture and tests](backend/README.md#architecture-and-tests) for commands specific to each app. The backend README also describes [third-day coverage, filtering at London midnight and forecast caching](backend/README.md#carbon-intensity-forecast).
+
+| Suite                                     | Why it runs                                                                                                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend Node tests                        | Check forecast normalization, cache coalescing, timeouts, DST, optimizer scoring, reservation validation, and Express response contracts with controlled time and HTTP fixtures.                          |
+| Backend PostgreSQL tests                  | Exercise migrations, idempotent seeding, reservation ownership, and competing writes against database constraints.                                                                                        |
+| Frontend Vitest and React Testing Library | Check forecast rendering and recovery, request deadlines, and error mapping using injected HTTP fixtures and controlled time.                                                                             |
+| Playwright workspace tests                | Cover navigation, accessibility, localization, and booking workflows with predictable REST and demo fixtures.                                                                                             |
+| Playwright full-stack tests               | Serve the production frontend and REST API with PostgreSQL and fixed forecasts. Verify overnight booking and cancellation, and confirm that a saved booking changes subsequent departure recommendations. |
 
 Use Node.js 24 LTS for the full suite. Install dependencies and the browser from the repository root.
 

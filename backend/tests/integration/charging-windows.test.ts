@@ -86,7 +86,9 @@ test('returns a cross-midnight recommendation and shares the cached range with e
   ]) {
     const single = await request(`${prefix}?startDate=${from}&endDate=${to}&duration=1`);
     assert.equal(single.status, 200);
-    assert.equal((await single.json())[0].start, start);
+    const [window] = await single.json();
+    assert.equal(window.start, start);
+    assert.equal(window.rangeCoverage.availableRange.start, start);
   }
   assert.equal(fetches, 1);
 });

@@ -140,14 +140,25 @@ test('rejects a conflicting period, then creates and cancels an overnight demo r
   await page.goto('/charging-stations');
   await page.getByRole('button', { name: 'Reserve EV-002' }).click();
   const dialog = page.getByRole('dialog', { name: 'Create reservation' });
+  const stations = dialog.getByRole('combobox', { name: 'Charging station' });
   await dialog.getByLabel('Reservation date').fill('2026-12-05');
-  await dialog.getByLabel('Start time', { exact: true }).fill('23:30');
+  await dialog.getByLabel('Start time', { exact: true }).fill('01:00');
+  await dialog.getByRole('button', { name: '1h', exact: true }).click();
+  await expect(stations.locator('option[value="EV-001"]')).toHaveText('EV-001 — London Central');
+  await expect(stations.locator('option[value="EV-004"]')).toContainText('Scheduled maintenance');
   await dialog.getByRole('button', { name: '2h', exact: true }).click();
+  await expect(stations.locator('option[value="EV-001"]')).toContainText('Occupied');
+
+  await dialog.getByLabel('Start time', { exact: true }).fill('23:30');
+  await expect(stations.locator('option[value="EV-002"]')).toContainText('Occupied');
+  await expect(stations.locator('option[value="EV-004"]')).not.toContainText(
+    'Scheduled maintenance',
+  );
   await expect(dialog.getByText('06 Dec 2026, 01:30')).toBeVisible();
   await expect(dialog.getByText(/already reserved during part/)).toBeVisible();
   const submit = dialog.getByRole('button', { name: 'Create reservation' });
   await expect(submit).toBeDisabled();
-  await dialog.getByRole('combobox', { name: 'Charging station' }).selectOption('EV-005');
+  await stations.selectOption('EV-005');
   await expect(dialog.getByText('Station available in demo schedule')).toBeVisible();
   await submit.click();
   await expect(dialog).toBeHidden();

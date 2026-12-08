@@ -97,7 +97,7 @@ test('distinguishes days with no data from actual zero clean energy', () => {
   assert.equal(report.cleanestDay, null);
 });
 
-test('London midnight correctly bounds BST dates and both clock-change days', () => {
+test('excludes the previous half-hour and keeps London midnight on BST and clock-change dates', () => {
   for (const [instant, midnight, count] of [
     ['2026-03-29T12:00Z', '2026-03-29T00:00Z', 46],
     ['2026-10-25T12:00Z', '2026-10-24T23:00Z', 50],
@@ -110,10 +110,12 @@ test('London midnight correctly bounds BST dates and both clock-change days', ()
       generationRow(from + index * halfHourMs),
     );
     const normalized = normalizeGeneration(
-      { data: slots },
+      { data: [generationRow(from - halfHourMs, highClean), ...slots] },
       { start: from, end: londonMidnight(date.add({ days: 3 })) },
     );
     const report = summarizeEnergyMix(date, normalized);
+    assert.equal(report.intervals.length, count);
+    assert.equal(report.intervals[0]?.start, new Date(from).toISOString());
     assert.equal(report.days[0]?.expectedIntervals, count);
     assert.equal(report.days[0]?.reportedIntervals, count);
     assert.equal(report.days[0]?.coverage.complete, true);
